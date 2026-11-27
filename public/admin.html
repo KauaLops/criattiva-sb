@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#01404f">
+  <title>Painel administrativo · Criattiva.sb</title>
+  <link rel="icon" type="image/png" href="/assets/criattiva-favicon.png?v=criattiva-brand-1">
+  <link rel="stylesheet" href="/admin.css?v=manual-pix-1">
+  <script src="/admin.js?v=manual-pix-1" defer></script>
+</head>
+<body class="admin-body">
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <a class="brand" href="/" aria-label="Criattiva.sb — painel administrativo"><img class="admin-brand-logo" src="/assets/criattiva-logo-horizontal.png" alt="Criattiva Gráfica &amp; Personalizados"><small>PAINEL ADMINISTRATIVO</small></a>
+      <div id="login-view">
+        <div class="auth-heading"><span class="eyebrow">ÁREA RESTRITA</span><h1>Boas-vindas de volta</h1><p>Entre com seu acesso administrativo para continuar.</p></div>
+        <form id="login-form" class="form-stack">
+          <label>E-mail<input name="email" type="email" autocomplete="username" required placeholder="voce@empresa.com"></label>
+          <label>Senha<input name="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></label>
+          <button class="button button-primary button-wide" type="submit">Entrar no painel <span>→</span></button>
+        </form>
+        <button class="text-button auth-link" id="forgot-link" type="button">Esqueci minha senha</button>
+        <p class="auth-note">Acesso exclusivo para a equipe Criattiva.sb.</p>
+      </div>
+      <div id="recovery-view" class="hidden">
+        <div class="auth-heading"><span class="eyebrow">RECUPERAÇÃO DE ACESSO</span><h1>Redefina sua senha</h1><p>Enviaremos um link seguro para o e-mail associado à sua conta.</p></div>
+        <form id="recovery-form" class="form-stack"><label>E-mail administrativo<input name="email" type="email" autocomplete="email" required placeholder="voce@empresa.com"></label><button class="button button-primary button-wide">Enviar link</button></form>
+        <button class="text-button auth-link" data-show-login type="button">Voltar para o login</button>
+      </div>
+      <div id="reset-view" class="hidden">
+        <div class="auth-heading"><span class="eyebrow">NOVO ACESSO</span><h1>Crie uma nova senha</h1><p>Use pelo menos 12 caracteres.</p></div>
+        <form id="reset-form" class="form-stack"><label>Nova senha<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><label>Confirme a senha<input name="confirm" type="password" minlength="12" autocomplete="new-password" required></label><button class="button button-primary button-wide">Salvar nova senha</button></form>
+      </div>
+    </div>
+    <div class="auth-side"><div class="auth-side-art"><img src="/assets/logo-criattiva-institucional.png" alt="Criattiva Gráfica &amp; Personalizados"></div><div><p>Seu espaço de criação.</p><h2>Uma loja organizada<br>para ideias que florescem.</h2></div><small>CRIATIVIDADE EM CADA DETALHE</small></div>
+  </div>
+
+  <div id="admin-app" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand side-brand" href="/" aria-label="Criattiva.sb — painel"><img class="admin-brand-logo" src="/assets/criattiva-logo-horizontal.png" alt="Criattiva Gráfica &amp; Personalizados"><small>STUDIO ADMIN</small></a>
+      <div class="side-scroll">
+        <div class="side-label">VISÃO GERAL</div>
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">◫</span>Dashboard</button>
+        <div class="side-label">SUA LOJA</div>
+        <button class="nav-item" data-page="products" data-cap="products"><span class="nav-icon">▧</span>Produtos</button>
+        <button class="nav-item" data-page="categories" data-cap="categories"><span class="nav-icon">▤</span>Categorias</button>
+        <button class="nav-item" data-page="news" data-cap="news"><span class="nav-icon">✳</span>Novidades</button>
+        <button class="nav-item" data-page="banners" data-cap="banners"><span class="nav-icon">▱</span>Banners e campanhas</button>
+        <button class="nav-item" data-page="pages" data-cap="pages"><span class="nav-icon">▧</span>Páginas</button>
+        <button class="nav-item" data-page="policies" data-cap="policies"><span class="nav-icon">§</span>Termos e políticas</button>
+        <div class="side-label">ATENDIMENTO</div>
+        <button class="nav-item" data-page="orders" data-cap="orders"><span class="nav-icon">▣</span>Pedidos</button>
+        <button class="nav-item" data-page="quote_requests" data-cap="quote_requests"><span class="nav-icon">✉</span>Orçamentos</button>
+        <button class="nav-item" data-page="customers" data-cap="customers"><span class="nav-icon">♙</span>Clientes</button>
+        <button class="nav-item" data-page="reviews" data-cap="reviews"><span class="nav-icon">☆</span>Avaliações</button>
+        <div class="side-label">CONFIGURAÇÕES</div>
+        <button class="nav-item" data-page="settings" data-cap="settings"><span class="nav-icon">⚙</span>Configurações da loja</button>
+        <button class="nav-item" data-page="admins" data-cap="admins"><span class="nav-icon">♧</span>Administradores</button>
+        <button class="nav-item" data-page="audit" data-cap="audit"><span class="nav-icon">◷</span>Histórico de atividades</button>
+        <button class="nav-item" data-page="trash"><span class="nav-icon">⌑</span>Lixeira</button>
+      </div>
+      <div class="sidebar-bottom"><a href="/" class="store-link"><span>↗</span> Ver minha loja</a><div class="sidebar-foot">CRIADO COM <span>♥</span> PELA CRIATIVA</div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar"><button id="menu-toggle" class="icon-button mobile-menu" aria-label="Abrir menu">☰</button><div class="breadcrumb"><span>CRIATTIVA.SB</span><b>/</b><strong id="page-crumb">Dashboard</strong></div><div class="top-actions"><a class="preview-link" href="/" target="_blank" rel="noreferrer">Visualizar loja <span>↗</span></a><div class="user-menu"><button id="user-toggle" class="user-chip"><span id="avatar" class="avatar">C</span><span><b id="user-name">Administrador</b><small id="user-role">Administrador principal</small></span><span class="chevron">⌄</span></button><div id="user-dropdown" class="user-dropdown hidden"><button id="change-password">Alterar senha</button><button id="logout-button">Encerrar sessão</button></div></div></div></header>
+      <main id="main-content" class="main-content"><div class="loading-state"><span class="spinner"></span>Carregando painel…</div></main>
+    </div>
+    <div id="mobile-scrim" class="mobile-scrim"></div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+</body>
+</html>
