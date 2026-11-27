@@ -47,6 +47,13 @@ Loja virtual e painel administrativo com API em **Python/FastAPI** e PostgreSQL.
 
 Abra `http://localhost:3000` para a loja e `http://localhost:3000/admin` para o painel. O cadastro público não cria administradores. O primeiro acesso principal só é criado pelo comando de configuração inicial.
 
+## Verificação da API
+
+- `GET /api/health` confirma que o processo da API está respondendo. Não depende do banco de dados.
+- `GET /api/ready` verifica também a conexão com o PostgreSQL. Retorna HTTP `503` enquanto o banco estiver indisponível.
+
+Esses endereços podem ser usados em verificações de disponibilidade durante a demonstração ou na hospedagem. Eles informam apenas o estado geral e não exibem credenciais nem detalhes da conexão.
+
 ## Organização do backend
 
 - `app/main.py` configura o FastAPI, ciclo de vida do banco, cabeçalhos, tratamento de erros e arquivos estáticos.
@@ -99,3 +106,5 @@ Execute `python scripts/backup.py` para gerar um dump PostgreSQL em `backups/`. 
 ## Materiais da segunda entrega
 
 Os requisitos RF/RNF, relatório de reuniões, protótipo vetorial e backlog acadêmico estão em [docs/segunda-entrega](docs/segunda-entrega/LEIA-ME.md).
+
+O roteiro sugerido para a apresentação está em [docs/segunda-entrega/ROTEIRO_VIDEO_DEMONSTRACAO.md](docs/segunda-entrega/ROTEIRO_VIDEO_DEMONSTRACAO.md). As orientações para contribuir estão em [CONTRIBUTING.md](CONTRIBUTING.md).
