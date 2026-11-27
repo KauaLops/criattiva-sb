@@ -6,11 +6,6 @@ from ...core.config import PUBLIC_DIR
 router = APIRouter()
 
 
-@router.get("/api/health")
-def health():
-    return {"status": "ok"}
-
-
 @router.get("/admin")
 def admin_page():
     return FileResponse(PUBLIC_DIR / "admin.html")

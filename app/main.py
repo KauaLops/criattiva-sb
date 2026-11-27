@@ -8,7 +8,7 @@ from psycopg.errors import ForeignKeyViolation, IntegrityError, UniqueViolation
 
 from .core.config import IS_PRODUCTION, LOG, PUBLIC_DIR, UPLOAD_DIR
 from .db import pool
-from .api.routes import admin, auth, customer_auth, resources, storefront, web
+from .api.routes import admin, auth, customer_auth, health, resources, storefront, web
 
 
 @asynccontextmanager
@@ -67,7 +67,7 @@ async def unexpected_exception_handler(_request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"error": message})
 
 
-for route_module in (auth, customer_auth, admin, resources, storefront, web):
+for route_module in (auth, customer_auth, admin, resources, storefront, web, health):
     app.include_router(route_module.router)
 
 
