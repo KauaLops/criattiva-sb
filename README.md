@@ -107,4 +107,4 @@ Execute `python scripts/backup.py` para gerar um dump PostgreSQL em `backups/`. 
 
 Os requisitos RF/RNF, relatório de reuniões, protótipo vetorial e backlog acadêmico estão em [docs/segunda-entrega](docs/segunda-entrega/LEIA-ME.md).
 
-O roteiro sugerido para a apresentação está em [docs/segunda-entrega/ROTEIRO_VIDEO_DEMONSTRACAO.md](docs/segunda-entrega/ROTEIRO_VIDEO_DEMONSTRACAO.md). As orientações para contribuir estão em [CONTRIBUTING.md](CONTRIBUTING.md).
+As orientações para colaborar com o projeto estão em [CONTRIBUTING.md](CONTRIBUTING.md).

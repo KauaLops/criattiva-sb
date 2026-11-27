@@ -37,6 +37,12 @@ Este guia organiza o trabalho de Kauã e Rafael no repositório. Cada integrante
 
 Use mensagens verdadeiras e datas reais. Evite commits vazios, alterações sem relação com a tarefa, datas retroativas e commits em nome de outro integrante. Cada pessoa deve verificar `git config user.name` e `git config user.email` na própria máquina antes de registrar trabalho.
 
+## Convidar um colaborador e consultar o histórico
+
+O responsável pelo repositório pode abrir **Settings → Collaborators → Add people**, pesquisar pelo usuário GitHub da pessoa e enviar o convite. O colaborador precisa aceitá-lo antes de enviar alterações. Não compartilhem senhas nem usem a conta de outra pessoa.
+
+Qualquer pessoa pode consultar os commits deste repositório em [github.com/KauaLops/criattiva-sb/commits/main](https://github.com/KauaLops/criattiva-sb/commits/main). No terminal, use `git log --oneline --graph` para ver o histórico da cópia local.
+
 ## Tipos de mensagem sugeridos
 
 - `feat:` para uma funcionalidade nova.
