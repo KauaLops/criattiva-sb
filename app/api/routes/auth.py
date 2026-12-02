@@ -14,10 +14,10 @@ from ...services.admin_auth import return_admin, set_session_cookie
 from ...services.audit import audit
 from ...services.rate_limit import rate_check
 
-router = APIRouter()
+router = APIRouter(tags=["Painel: acesso"])
 
 
-@router.post("/api/admin/login")
+@router.post("/admin/login", summary="Entrar no painel")
 def admin_login(request: Request, response: Response, body: dict = Body(...)):
     rate_check(request, "login")
     email = str(body.get("email") or "").strip().lower()
@@ -47,7 +47,7 @@ def admin_login(request: Request, response: Response, body: dict = Body(...)):
     return {"admin": {key: admin[key] for key in ("id", "name", "email", "role")}, "csrfToken": csrf}
 
 
-@router.post("/api/admin/password/recovery")
+@router.post("/admin/password/recovery", summary="Pedir link de redefinição de senha da equipe")
 def password_recovery(request: Request, body: dict = Body(...)):
     rate_check(request, "recovery")
     email = str(body.get("email") or "").strip().lower()
@@ -85,7 +85,7 @@ def password_recovery(request: Request, body: dict = Body(...)):
     return {"message": "Se este e-mail estiver cadastrado, enviaremos um link para redefinir a senha."}
 
 
-@router.post("/api/admin/password/reset")
+@router.post("/admin/password/reset", summary="Redefinir senha da equipe com o link recebido")
 def password_reset(body: dict = Body(...)):
     token = str(body.get("token") or "")
     password = str(body.get("password") or "")
@@ -112,12 +112,12 @@ def password_reset(body: dict = Body(...)):
     return {"message": "Senha redefinida. Entre com sua nova senha."}
 
 
-@router.get("/api/admin/me")
+@router.get("/admin/me", summary="Dados do administrador conectado")
 def admin_me(auth: dict = Depends(auth_required)):
     return {"admin": auth["admin"], "csrfToken": auth["session"]["csrf_token"]}
 
 
-@router.post("/api/admin/logout")
+@router.post("/admin/logout", summary="Sair do painel")
 def admin_logout(response: Response, auth: dict = Depends(write_auth)):
     admin = return_admin(auth)
     with pool.connection() as connection:
@@ -127,7 +127,7 @@ def admin_logout(response: Response, auth: dict = Depends(write_auth)):
     return {"message": "Sessão encerrada."}
 
 
-@router.post("/api/admin/password/change")
+@router.post("/admin/password/change", summary="Trocar a própria senha")
 def password_change(body: dict = Body(...), auth: dict = Depends(write_auth)):
     admin = return_admin(auth)
     current = str(body.get("currentPassword") or "")

@@ -12,7 +12,7 @@ from ...services.admin_resources import AdminResourceService
 from ...services.audit import audit
 from ...services.resources import resource_or_404
 
-router = APIRouter()
+router = APIRouter(tags=["Painel: registros"])
 service = AdminResourceService(pool)
 
 
@@ -24,13 +24,13 @@ def authorize(resource: str, auth: dict) -> tuple[dict, dict]:
     return config, admin
 
 
-@router.get("/api/admin/{resource}/trash")
+@router.get("/admin/{resource}/trash", summary="Itens na lixeira de uma seção")
 def trash(resource: str, auth: dict = Depends(auth_required)):
     config, _admin = authorize(resource, auth)
     return service.trash(resource, config)
 
 
-@router.post("/api/admin/media", status_code=201)
+@router.post("/admin/media", status_code=201, summary="Enviar imagem")
 async def upload_media(request: Request, image: UploadFile = File(...), auth: dict = Depends(write_auth)):
     admin = return_admin(auth)
     if admin["role"] not in {"principal", "conteudo", "vendas"}:
@@ -49,7 +49,7 @@ async def upload_media(request: Request, image: UploadFile = File(...), auth: di
     return {"url": f"/uploads/{filename}"}
 
 
-@router.get("/api/admin/{resource}")
+@router.get("/admin/{resource}", summary="Listar registros de uma seção (com paginação opcional)")
 def list_resource(resource: str, request: Request, auth: dict = Depends(auth_required)):
     """Lista registros ativos.
 
@@ -61,31 +61,31 @@ def list_resource(resource: str, request: Request, auth: dict = Depends(auth_req
     return service.list_records(resource, config, request.query_params)
 
 
-@router.post("/api/admin/{resource}", status_code=201)
+@router.post("/admin/{resource}", status_code=201, summary="Criar registro")
 def create_resource(resource: str, body: dict = Body(...), auth: dict = Depends(write_auth)):
     config, admin = authorize(resource, auth)
     return service.create(resource, config, body, admin)
 
 
-@router.put("/api/admin/{resource}/{record_id}")
+@router.put("/admin/{resource}/{record_id}", summary="Atualizar registro")
 def update_resource(resource: str, record_id: str, body: dict = Body(...), auth: dict = Depends(write_auth)):
     config, admin = authorize(resource, auth)
     return service.update(resource, config, record_id, body, admin)
 
 
-@router.delete("/api/admin/{resource}/{record_id}")
+@router.delete("/admin/{resource}/{record_id}", summary="Mover registro para a lixeira")
 def delete_resource(resource: str, record_id: str, auth: dict = Depends(write_auth)):
     config, admin = authorize(resource, auth)
     return service.delete(resource, config, record_id, admin)
 
 
-@router.patch("/api/admin/{resource}/{record_id}/restore")
+@router.patch("/admin/{resource}/{record_id}/restore", summary="Restaurar registro da lixeira")
 def restore_resource(resource: str, record_id: str, auth: dict = Depends(write_auth)):
     config, admin = authorize(resource, auth)
     return service.restore(resource, config, record_id, admin)
 
 
-@router.get("/api/admin/orders/{order_id}/history")
+@router.get("/admin/orders/{order_id}/history", summary="Histórico de andamento de um pedido")
 def order_history(order_id: str, auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "orders")

@@ -13,10 +13,10 @@ from ...services.pix import pix_receiver
 from ...services.rate_limit import rate_check
 from ...services.shipping import available_shipping_methods, calculate_shipping
 
-router = APIRouter()
+router = APIRouter(tags=["Loja: público"])
 
 
-@router.post("/api/public/quotes", status_code=201)
+@router.post("/public/quotes", status_code=201, summary="Pedir orçamento")
 def create_quote(request: Request, body: dict = Body(...)):
     rate_check(request, "quote")
     name = str(body.get("name") or "").strip()
@@ -30,7 +30,7 @@ def create_quote(request: Request, body: dict = Body(...)):
     return {"message": "Recebemos sua solicitação. Nossa equipe entrará em contato.", "id": row["id"]}
 
 
-@router.post("/api/public/reviews", status_code=201)
+@router.post("/public/reviews", status_code=201, summary="Enviar avaliação (fica em moderação)")
 def create_review(request: Request, body: dict = Body(...), auth: dict = Depends(customer_write_auth)):
     rate_check(request, "review")
     account = auth["account"]
@@ -62,7 +62,7 @@ def create_review(request: Request, body: dict = Body(...), auth: dict = Depends
     return {"message": "Obrigada pela avaliação! Ela poderá aparecer no carrossel após a revisão da equipe."}
 
 
-@router.post("/api/public/shipping-quote")
+@router.post("/public/shipping-quote", summary="Calcular frete")
 def quote_shipping(request: Request, body: dict = Body(...)):
     rate_check(request, "shipping_quote")
     address = body.get("address") or {}
@@ -85,7 +85,7 @@ def quote_shipping(request: Request, body: dict = Body(...)):
     }
 
 
-@router.post("/api/public/orders", status_code=201)
+@router.post("/public/orders", status_code=201, summary="Finalizar pedido")
 def create_order(request: Request, body: dict = Body(...), auth: dict = Depends(customer_write_auth)):
     rate_check(request, "order")
     checkout = CheckoutRequest.from_payload(body, account_email=auth["account"]["email"])
@@ -93,7 +93,7 @@ def create_order(request: Request, body: dict = Body(...), auth: dict = Depends(
     return placed.to_response()
 
 
-@router.get("/api/public/home")
+@router.get("/public/home", summary="Dados da página inicial da loja")
 def public_home():
     with pool.connection() as connection:
         settings = connection.execute("SELECT setting_key,value FROM store_settings").fetchall()
@@ -123,7 +123,7 @@ def public_home():
     return {"settings": config, "products": products, "news": news, "banners": banners, "reviews": reviews, "categories": categories, "pages": pages}
 
 
-@router.get("/api/public/news")
+@router.get("/public/news", summary="Novidades publicadas")
 def public_news():
     with pool.connection() as connection:
         return connection.execute("""SELECT title,slug,excerpt,body,category,image_url,video_url,publish_at,featured FROM news WHERE deleted_at IS NULL
@@ -131,7 +131,7 @@ def public_news():
           ORDER BY featured DESC,publish_at DESC NULLS LAST,created_at DESC""").fetchall()
 
 
-@router.get("/api/public/pages/{slug}")
+@router.get("/public/pages/{slug}", summary="Página institucional publicada")
 def public_page(slug: str):
     with pool.connection() as connection:
         row = connection.execute("SELECT title,slug,content,image_url FROM pages WHERE slug=%s AND status='published' AND deleted_at IS NULL", (slug,)).fetchone()
@@ -140,7 +140,7 @@ def public_page(slug: str):
     return row
 
 
-@router.get("/api/public/policies")
+@router.get("/public/policies", summary="Termos e políticas")
 def public_policies():
     with pool.connection() as connection:
         return connection.execute("SELECT policy_key,title,content,updated_at FROM policies ORDER BY title").fetchall()

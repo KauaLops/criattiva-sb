@@ -5,17 +5,17 @@ from fastapi.responses import JSONResponse
 
 from ...db import pool
 
-router = APIRouter()
+router = APIRouter(tags=["Saúde"])
 LOG = logging.getLogger("criattiva.health")
 
 
-@router.get("/api/health")
+@router.get("/health", summary="Processo da API está no ar")
 def health():
     """Indica que o processo da API está respondendo."""
     return {"status": "ok"}
 
 
-@router.get("/api/ready")
+@router.get("/ready", summary="API pronta (banco de dados acessível)")
 def readiness():
     """Confirma que a API consegue acessar o banco antes de receber tráfego."""
     try:

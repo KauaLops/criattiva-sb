@@ -118,7 +118,7 @@ function button(text, attrs = '', cls = 'button button-primary') { return `<butt
 async function renderDashboard() {
   main.innerHTML = '<div class="loading-state"><span class="spinner"></span>Carregando indicadores…</div>';
   try {
-    const data = await api('/api/admin/dashboard');
+    const data = await api('/api/v1/admin/dashboard');
     const m = data.metrics;
     const metrics = [
       ['Faturamento recebido',formatMoney(m.revenue),'Pagamentos confirmados','↗'],
@@ -150,7 +150,7 @@ async function renderResource(resource, keepState = false) {
   const add = cfg.create ? button(`＋ Adicionar ${noun}`, `data-create="${resource}"`) : '';
   main.innerHTML = `${head(title,description,add)}<div class="table-panel"><div class="table-tools"><span class="field-hint" id="table-count" aria-live="polite">Carregando registros…</span><div class="table-filters">${filterControls(resource)}<input class="search-box" type="search" id="table-search" aria-label="Buscar ${esc(noun)}" placeholder="Buscar ${esc(noun)}…" value="${esc(listState.q)}"></div></div><div class="table-scroll" id="table-container"></div><nav class="table-pager" id="table-pager" aria-label="Paginação"></nav></div>`;
   try {
-    if (resource === 'products') { try { categories = await api('/api/admin/categories'); } catch { categories = []; } }
+    if (resource === 'products') { try { categories = await api('/api/v1/admin/categories'); } catch { categories = []; } }
     await loadPage();
     if(resource==='orders')ordersRefreshTimer=setInterval(async()=>{
       if(activeResource!=='orders'||$('#modal-root')?.innerHTML.trim())return;
@@ -169,7 +169,7 @@ async function loadPage() {
   const params = new URLSearchParams({ page: String(listState.page), per_page: String(PER_PAGE) });
   if (listState.q) params.set('q', listState.q);
   for (const [name, value] of Object.entries(listState.filters)) if (value !== '') params.set(name, value);
-  const data = await api(`/api/admin/${resource}?${params}`);
+  const data = await api(`/api/v1/admin/${resource}?${params}`);
   if (ticket !== listRequest || resource !== activeResource) return;
   if (data.total && data.page > data.pages) { listState.page = data.pages; return loadPage(); }
   Object.assign(listState, { page: data.page, total: data.total, pages: data.pages });
@@ -268,7 +268,7 @@ async function saveResource(form) {
   }
   const options=$('[data-option-builder]',form);if(options)payload.custom_options=$$('.option-row',options).map(row=>{const type=$('[data-option-type]',row).value;const result={name:$('[data-option-name]',row).value.trim(),type,required:$('[data-option-required]',row).checked};if(type==='select')result.options=$('[data-option-choices]',row).value.split(',').map(item=>item.trim()).filter(Boolean);return result;}).filter(option=>option.name);
   const address=$('[data-address-builder]',form);if(address)payload.address=Object.fromEntries($$('[data-address-key]',address).map(input=>[input.dataset.addressKey,input.value.trim()]).filter(([,value])=>value));
-  const route = `/api/admin/${resource}${id?`/${encodeURIComponent(id)}`:''}`;
+  const route = `/api/v1/admin/${resource}${id?`/${encodeURIComponent(id)}`:''}`;
   await api(route,{method:id?'PUT':'POST',body:JSON.stringify(payload)});
   $('#modal-root').innerHTML = '';
   toast(id ? 'Alterações salvas.' : 'Registro criado.');
@@ -276,14 +276,14 @@ async function saveResource(form) {
 }
 async function deleteResource(resource,id) {
   if (!confirm('Mover este registro para a lixeira? Ele poderá ser restaurado depois.')) return;
-  try { await api(`/api/admin/${resource}/${encodeURIComponent(id)}`,{method:'DELETE'}); toast('Registro movido para a lixeira.'); await renderResource(resource,true); }
+  try { await api(`/api/v1/admin/${resource}/${encodeURIComponent(id)}`,{method:'DELETE'}); toast('Registro movido para a lixeira.'); await renderResource(resource,true); }
   catch (error) { toast(error.message,'error'); }
 }
 async function duplicateProduct(id) {
   const row=currentRows.find(item=>item.id===id);if(!row)return;
   const copy={};for(const [key] of configs.products.fields)if(Object.hasOwn(row,key))copy[key]=row[key];
   copy.title=`${row.title} (cópia)`;copy.slug=`${row.slug}-copia-${Math.random().toString(36).slice(2,7)}`;copy.featured=false;copy.active=false;
-  try{await api('/api/admin/products',{method:'POST',body:JSON.stringify(copy)});toast('Produto duplicado como rascunho inativo.');await renderResource('products',true);}catch(error){toast(error.message,'error');}
+  try{await api('/api/v1/admin/products',{method:'POST',body:JSON.stringify(copy)});toast('Produto duplicado como rascunho inativo.');await renderResource('products',true);}catch(error){toast(error.message,'error');}
 }
 async function uploadFile(input) {
   const files = [...(input.files || [])];
@@ -292,12 +292,12 @@ async function uploadFile(input) {
   const form = new FormData();
   form.append('image',files[0]);
   try {
-    const result = await api('/api/admin/media',{method:'POST',body:form});
+    const result = await api('/api/v1/admin/media',{method:'POST',body:form});
     const target = $(`[data-field="${CSS.escape(field)}"]`,input.closest('form'));
     if (input.multiple) {
       let images=target.value.split(/\r?\n/).map(item=>item.trim()).filter(Boolean);
       images.push(result.url); target.value=images.join('\n');
-      for (const extra of files.slice(1)) { const another=new FormData(); another.append('image',extra); const next=await api('/api/admin/media',{method:'POST',body:another}); images.push(next.url); target.value=images.join('\n'); }
+      for (const extra of files.slice(1)) { const another=new FormData(); another.append('image',extra); const next=await api('/api/v1/admin/media',{method:'POST',body:another}); images.push(next.url); target.value=images.join('\n'); }
     } else target.value=result.url;
     target.dispatchEvent(new Event('input',{bubbles:true}));
     toast(`${files.length} ${files.length===1?'imagem enviada':'imagens enviadas'}.`);
@@ -308,7 +308,7 @@ async function uploadFile(input) {
 async function renderSettings() {
   main.innerHTML='<div class="loading-state"><span class="spinner"></span>Carregando configurações…</div>';
   try {
-    const rows=await api('/api/admin/settings'); currentSettings=Object.fromEntries(rows.map(row=>[row.key,row.value]));
+    const rows=await api('/api/v1/admin/settings'); currentSettings=Object.fromEntries(rows.map(row=>[row.key,row.value]));
     const cards=Object.entries(settingsSchemas).map(([key,schema])=>{
       const value=currentSettings[key]||{};
       const content=schema.builder?renderSettingsBuilder(key,value):schema.json?`<div class="field-group"><label for="setting-${key}">Conteúdo JSON</label><textarea class="field-control textarea code" data-setting-json="${key}" id="setting-${key}" spellcheck="false">${esc(JSON.stringify(value,null,2))}</textarea></div>`:schema.fields.map(([field,label,type])=>renderSettingField(key,field,label,type,value[field])).join('');
@@ -358,13 +358,13 @@ async function saveSetting(key) {
   else if(schema.json) { try { Object.assign(value,JSON.parse($(`[data-setting-json="${key}"]`,card).value)); } catch { toast('O JSON informado não é válido.','error'); return; } }
   else $$(`[data-setting="${key}"]`,card).forEach(field=>{ value[field.dataset.key]=field.type==='checkbox'?field.checked:field.value; });
   if(key==='home') value.sectionOrder=$$('#home-order [data-section-key]',card).map(item=>item.dataset.sectionKey);
-  try { await api(`/api/admin/settings/${key}`,{method:'PUT',body:JSON.stringify({value})}); currentSettings[key]=value; toast('Configuração salva.'); }
+  try { await api(`/api/v1/admin/settings/${key}`,{method:'PUT',body:JSON.stringify({value})}); currentSettings[key]=value; toast('Configuração salva.'); }
   catch(error) { toast(error.message,'error'); }
 }
 async function uploadSetting(input) {
   const [group,key]=input.dataset.uploadSetting.split('.');
   const form=new FormData(); form.append('image',input.files[0]);
-  try { const result=await api('/api/admin/media',{method:'POST',body:form}); const target=$(`[data-setting="${group}"][data-key="${key}"]`); target.value=result.url; target.dispatchEvent(new Event('input',{bubbles:true})); toast('Imagem enviada.'); }
+  try { const result=await api('/api/v1/admin/media',{method:'POST',body:form}); const target=$(`[data-setting="${group}"][data-key="${key}"]`); target.value=result.url; target.dispatchEvent(new Event('input',{bubbles:true})); toast('Imagem enviada.'); }
   catch(error) { toast(error.message,'error'); }
   input.value='';
 }
@@ -394,7 +394,7 @@ function bindImagePreviews(root=document) {
 async function renderAdmins() {
   main.innerHTML='<div class="loading-state"><span class="spinner"></span>Carregando administradores…</div>';
   try {
-    const rows=await api('/api/admin/admins'); currentAdmins=rows;
+    const rows=await api('/api/v1/admin/admins'); currentAdmins=rows;
     main.innerHTML=`${head('Administradores','Gerencie os acessos da equipe. O primeiro administrador é criado pela configuração segura do servidor.',button('＋ Adicionar administrador','data-add-admin'))}<div class="settings-note">Administradores de conteúdo editam novidades, banners, páginas e políticas. Administradores de vendas cuidam de catálogo, pedidos e clientes. Só a conta principal pode gerenciar estes acessos.</div><div class="table-panel"><div class="table-scroll"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Criado em</th><th class="table-actions-head">Ações</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.name)}</strong></td><td>${esc(row.email)}</td><td>${esc(roleLabels[row.role]||row.role)}</td><td><span class="status-pill ${row.active?'good':'bad'}">${row.active?'Ativo':'Desativado'}</span></td><td>${formatDate(row.created_at)}</td><td><div class="row-actions">${row.role==='principal'?'<span class="field-hint">Acesso principal</span>':`<button class="button button-small button-secondary" data-edit-admin="${esc(row.id)}">Gerenciar acesso</button>`}</div></td></tr>`).join('')}</tbody></table></div></div>`;
   } catch(error) { main.innerHTML=`<div class="empty-table"><h3>Não foi possível carregar os administradores</h3><p>${esc(error.message)}</p></div>`; }
 }
@@ -408,7 +408,7 @@ function openAdminEditModal(id) {
 async function renderAudit() {
   main.innerHTML='<div class="loading-state"><span class="spinner"></span>Carregando histórico…</div>';
   try {
-    const rows=await api('/api/admin/audit');
+    const rows=await api('/api/v1/admin/audit');
     main.innerHTML=`${head('Histórico de atividades','Registro das alterações, acessos e operações administrativas.')}<div class="table-panel"><div class="table-tools"><span class="field-hint">${rows.length} atividades recentes</span><input class="search-box" id="audit-search" type="search" placeholder="Buscar e-mail, operação ou seção…"></div><div class="table-scroll"><table><thead><tr><th>Data e hora</th><th>Responsável</th><th>Operação</th><th>Seção</th><th>Registro</th><th>Resultado</th></tr></thead><tbody id="audit-rows">${rows.map(row=>auditRow(row)).join('')}</tbody></table></div></div>`;
     $('#audit-search').addEventListener('input',event=>{const q=event.target.value.toLocaleLowerCase('pt-BR');$('#audit-rows').innerHTML=rows.filter(row=>JSON.stringify(row).toLocaleLowerCase('pt-BR').includes(q)).map(auditRow).join('');});
   } catch(error) { main.innerHTML=`<div class="empty-table"><h3>Não foi possível carregar o histórico</h3><p>${esc(error.message)}</p></div>`; }
@@ -420,20 +420,20 @@ async function renderTrash(resource = currentTrashResource || 'products') {
   const selector=`<select class="field-control" id="trash-resource" style="width:auto">${available.map(key=>`<option value="${key}" ${key===resource?'selected':''}>${esc(sectionInfo[key][0])}</option>`).join('')}</select>`;
   main.innerHTML=`${head('Lixeira','Registros excluídos podem ser recuperados enquanto permanecerem na lixeira.',selector)}<div class="table-panel"><div class="table-tools"><span class="field-hint" id="trash-count">Carregando…</span></div><div class="table-scroll" id="trash-table"></div></div>`;
   try {
-    const rows=await api(`/api/admin/${resource}/trash`); $('#trash-count').textContent=`${rows.length} ${rows.length===1?'registro excluído':'registros excluídos'}`;
+    const rows=await api(`/api/v1/admin/${resource}/trash`); $('#trash-count').textContent=`${rows.length} ${rows.length===1?'registro excluído':'registros excluídos'}`;
     if(!rows.length) { $('#trash-table').innerHTML='<div class="empty-table"><div class="empty-icon">⌑</div><h3>A lixeira está vazia</h3><p>Registros removidos aparecerão aqui para recuperação.</p></div>'; return; }
     const cols=configs[resource].columns.slice(0,4);
     $('#trash-table').innerHTML=`<table><thead><tr>${cols.map(col=>`<th>${esc(col[1])}</th>`).join('')}<th>Excluído em</th><th class="table-actions-head">Ações</th></tr></thead><tbody>${rows.map(row=>`<tr>${cols.map(([field])=>`<td>${fieldDisplay(resource,row,field)}</td>`).join('')}<td>${formatDate(row.deleted_at,true)}</td><td><div class="row-actions"><button class="button button-small button-primary" data-restore="${esc(row.id)}">Restaurar</button></div></td></tr>`).join('')}</tbody></table>`;
   } catch(error) { $('#trash-table').innerHTML=`<div class="empty-table"><h3>Não foi possível carregar a lixeira</h3><p>${esc(error.message)}</p></div>`; }
 }
-async function restoreResource(resource,id) { try { await api(`/api/admin/${resource}/${id}/restore`,{method:'PATCH',body:'{}'}); toast('Registro restaurado.'); await renderTrash(resource); } catch(error) { toast(error.message,'error'); } }
+async function restoreResource(resource,id) { try { await api(`/api/v1/admin/${resource}/${id}/restore`,{method:'PATCH',body:'{}'}); toast('Registro restaurado.'); await renderTrash(resource); } catch(error) { toast(error.message,'error'); } }
 async function showPolicyVersions(id) {
-  try { const rows=await api(`/api/admin/policies/${id}/versions`); $('#modal-root').innerHTML=`<div class="modal-backdrop"><section class="modal-card"><div class="modal-head"><div><h2>Versões anteriores</h2><p>Texto salvo automaticamente antes de cada edição.</p></div><button class="modal-close" data-close-modal>×</button></div><div class="modal-body">${rows.length?rows.map(row=>`<article class="settings-card" style="margin-bottom:12px"><h2>${esc(row.title)}</h2><p>${formatDate(row.created_at,true)} · ${esc(row.changed_by)}</p><div style="white-space:pre-wrap;font-size:11px;line-height:1.6;color:#666">${esc(row.content)}</div></article>`).join(''):'<div class="empty-note">Ainda não há versões anteriores desta política.</div>'}</div></section></div>`; }
+  try { const rows=await api(`/api/v1/admin/policies/${id}/versions`); $('#modal-root').innerHTML=`<div class="modal-backdrop"><section class="modal-card"><div class="modal-head"><div><h2>Versões anteriores</h2><p>Texto salvo automaticamente antes de cada edição.</p></div><button class="modal-close" data-close-modal>×</button></div><div class="modal-body">${rows.length?rows.map(row=>`<article class="settings-card" style="margin-bottom:12px"><h2>${esc(row.title)}</h2><p>${formatDate(row.created_at,true)} · ${esc(row.changed_by)}</p><div style="white-space:pre-wrap;font-size:11px;line-height:1.6;color:#666">${esc(row.content)}</div></article>`).join(''):'<div class="empty-note">Ainda não há versões anteriores desta política.</div>'}</div></section></div>`; }
   catch(error) { toast(error.message,'error'); }
 }
 async function showOrderDetails(id) {
   try {
-    const data=await api(`/api/admin/orders/${id}/details`); const order=data.order;
+    const data=await api(`/api/v1/admin/orders/${id}/details`); const order=data.order;
     const items=Array.isArray(order.items)?order.items:[]; const delivery=order.delivery||{};
     const address=delivery.address||{};
     const history=data.events.length?data.events.map(item=>`<div class="activity-item"><i class="activity-dot"></i><div class="activity-copy"><b>${esc(statusLabel(item.old_status)||'Novo')} → ${esc(statusLabel(item.new_status))}</b><small>${esc(item.actor_email)} · ${formatDate(item.created_at,true)}${item.note?` · ${esc(item.note)}`:''}</small></div></div>`).join(''):'<div class="empty-note">Sem alterações registradas.</div>';
@@ -442,7 +442,7 @@ async function showOrderDetails(id) {
 }
 async function showCustomerOrders(id) {
   try {
-    const orders=await api(`/api/admin/customers/${id}/orders`);
+    const orders=await api(`/api/v1/admin/customers/${id}/orders`);
     $('#modal-root').innerHTML=`<div class="modal-backdrop"><section class="modal-card compact"><div class="modal-head"><div><h2>Histórico de compras</h2><p>Pedidos associados a este cliente.</p></div><button class="modal-close" data-close-modal>×</button></div><div class="modal-body">${orders.length?`<div class="table-scroll"><table><thead><tr><th>Pedido</th><th>Data</th><th>Total</th><th>Status</th></tr></thead><tbody>${orders.map(order=>`<tr><td><strong>${esc(order.order_number)}</strong></td><td>${formatDate(order.created_at)}</td><td>${formatMoney(order.total)}</td><td><span class="status-pill ${statusClass(order.status)}">${esc(statusLabel(order.status))}</span></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty-note">Este cliente ainda não tem pedidos.</div>'}</div></section></div>`;
   } catch(error) { toast(error.message,'error'); }
 }
@@ -450,16 +450,16 @@ async function showCustomerOrders(id) {
 function showRecovery(view) { $('#login-view').classList.toggle('hidden',view!=='login'); $('#recovery-view').classList.toggle('hidden',view!=='recovery'); $('#reset-view').classList.toggle('hidden',view!=='reset'); }
 $('#login-form').addEventListener('submit',async event=>{
   event.preventDefault(); const button=$('button[type="submit"]',event.currentTarget); button.disabled=true;
-  try { const body=Object.fromEntries(new FormData(event.currentTarget)); const result=await api('/api/admin/login',{method:'POST',body:JSON.stringify(body)}); session.csrf=result.csrfToken; showApp(result.admin); }
+  try { const body=Object.fromEntries(new FormData(event.currentTarget)); const result=await api('/api/v1/admin/login',{method:'POST',body:JSON.stringify(body)}); session.csrf=result.csrfToken; showApp(result.admin); }
   catch(error) { toast(error.message,'error'); }
   finally { button.disabled=false; }
 });
 $('#forgot-link').addEventListener('click',()=>showRecovery('recovery'));
 $$('[data-show-login]').forEach(button=>button.addEventListener('click',()=>showRecovery('login')));
-$('#recovery-form').addEventListener('submit',async event=>{event.preventDefault();try{const body=Object.fromEntries(new FormData(event.currentTarget));const result=await api('/api/admin/password/recovery',{method:'POST',body:JSON.stringify(body)});toast(result.message);showRecovery('login');}catch(error){toast(error.message,'error');}});
-$('#reset-form').addEventListener('submit',async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));if(data.password!==data.confirm)return toast('As senhas não conferem.','error');try{const result=await api('/api/admin/password/reset',{method:'POST',body:JSON.stringify({token:new URLSearchParams(location.search).get('reset'),password:data.password})});toast(result.message);history.replaceState({},'', '/admin');showRecovery('login');}catch(error){toast(error.message,'error');}});
+$('#recovery-form').addEventListener('submit',async event=>{event.preventDefault();try{const body=Object.fromEntries(new FormData(event.currentTarget));const result=await api('/api/v1/admin/password/recovery',{method:'POST',body:JSON.stringify(body)});toast(result.message);showRecovery('login');}catch(error){toast(error.message,'error');}});
+$('#reset-form').addEventListener('submit',async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget));if(data.password!==data.confirm)return toast('As senhas não conferem.','error');try{const result=await api('/api/v1/admin/password/reset',{method:'POST',body:JSON.stringify({token:new URLSearchParams(location.search).get('reset'),password:data.password})});toast(result.message);history.replaceState({},'', '/admin');showRecovery('login');}catch(error){toast(error.message,'error');}});
 $('#user-toggle').addEventListener('click',()=>$('#user-dropdown').classList.toggle('hidden'));
-$('#logout-button').addEventListener('click',async()=>{try{await api('/api/admin/logout',{method:'POST',body:'{}'});}catch{}showLogin();});
+$('#logout-button').addEventListener('click',async()=>{try{await api('/api/v1/admin/logout',{method:'POST',body:'{}'});}catch{}showLogin();});
 $('#change-password').addEventListener('click',()=>{
   $('#user-dropdown').classList.add('hidden');
   $('#modal-root').innerHTML=`<div class="modal-backdrop"><section class="modal-card compact"><div class="modal-head"><div><h2>Alterar senha</h2><p>Use uma senha exclusiva com pelo menos 12 caracteres.</p></div><button class="modal-close" data-close-modal>×</button></div><form id="password-form"><div class="modal-body"><div class="form-grid"><div class="field-group full"><label>Senha atual</label><input name="currentPassword" class="field-control" type="password" required></div><div class="field-group full"><label>Nova senha</label><input name="newPassword" class="field-control" type="password" minlength="12" required></div></div></div><div class="modal-foot"><button type="button" class="button button-secondary" data-close-modal>Cancelar</button><button class="button button-primary">Salvar</button></div></form></section></div>`;
@@ -481,7 +481,7 @@ document.addEventListener('click',async event=>{
   const removeSettingRow=event.target.closest('[data-remove-setting-row]');if(removeSettingRow){removeSettingRow.closest('.settings-builder-row')?.remove();return;}
   const addAdmin=event.target.closest('[data-add-admin]'); if(addAdmin) { openAdminModal(); return; }
   const editAdmin=event.target.closest('[data-edit-admin]'); if(editAdmin) { openAdminEditModal(editAdmin.dataset.editAdmin); return; }
-  const revokeAdmin=event.target.closest('[data-revoke-admin]'); if(revokeAdmin) { if(!confirm('Encerrar todas as sessões deste administrador?'))return;try{await api(`/api/admin/admins/${revokeAdmin.dataset.revokeAdmin}/sessions/revoke`,{method:'POST',body:'{}'});toast('Sessões administrativas encerradas.');}catch(error){toast(error.message,'error');}return; }
+  const revokeAdmin=event.target.closest('[data-revoke-admin]'); if(revokeAdmin) { if(!confirm('Encerrar todas as sessões deste administrador?'))return;try{await api(`/api/v1/admin/admins/${revokeAdmin.dataset.revokeAdmin}/sessions/revoke`,{method:'POST',body:'{}'});toast('Sessões administrativas encerradas.');}catch(error){toast(error.message,'error');}return; }
   const restore=event.target.closest('[data-restore]'); if(restore) { await restoreResource(currentTrashResource,restore.dataset.restore); return; }
   const versions=event.target.closest('[data-versions]'); if(versions) { await showPolicyVersions(versions.dataset.versions); return; }
   const orderDetails=event.target.closest('[data-order-details]'); if(orderDetails) { await showOrderDetails(orderDetails.dataset.orderDetails); return; }
@@ -507,15 +507,15 @@ document.addEventListener('change',async event=>{
 });
 document.addEventListener('submit',async event=>{
   if(event.target.id==='resource-form') { event.preventDefault(); try{await saveResource(event.target);}catch(error){toast(error.message,'error');} }
-  if(event.target.id==='admin-form') { event.preventDefault(); const body=Object.fromEntries(new FormData(event.target)); try{await api('/api/admin/admins',{method:'POST',body:JSON.stringify(body)});$('#modal-root').innerHTML='';toast('Acesso administrativo criado.');await renderAdmins();}catch(error){toast(error.message,'error');} }
-  if(event.target.id==='admin-edit-form') { event.preventDefault();const form=event.target;const body=Object.fromEntries(new FormData(form));body.active=$('[name="active"]',form).checked;try{await api(`/api/admin/admins/${form.dataset.id}`,{method:'PATCH',body:JSON.stringify(body)});$('#modal-root').innerHTML='';toast('Acesso atualizado.');await renderAdmins();}catch(error){toast(error.message,'error');} }
-  if(event.target.id==='password-form') { event.preventDefault();const body=Object.fromEntries(new FormData(event.target));try{const result=await api('/api/admin/password/change',{method:'POST',body:JSON.stringify(body)});$('#modal-root').innerHTML='';toast(result.message);}catch(error){toast(error.message,'error');} }
+  if(event.target.id==='admin-form') { event.preventDefault(); const body=Object.fromEntries(new FormData(event.target)); try{await api('/api/v1/admin/admins',{method:'POST',body:JSON.stringify(body)});$('#modal-root').innerHTML='';toast('Acesso administrativo criado.');await renderAdmins();}catch(error){toast(error.message,'error');} }
+  if(event.target.id==='admin-edit-form') { event.preventDefault();const form=event.target;const body=Object.fromEntries(new FormData(form));body.active=$('[name="active"]',form).checked;try{await api(`/api/v1/admin/admins/${form.dataset.id}`,{method:'PATCH',body:JSON.stringify(body)});$('#modal-root').innerHTML='';toast('Acesso atualizado.');await renderAdmins();}catch(error){toast(error.message,'error');} }
+  if(event.target.id==='password-form') { event.preventDefault();const body=Object.fromEntries(new FormData(event.target));try{const result=await api('/api/v1/admin/password/change',{method:'POST',body:JSON.stringify(body)});$('#modal-root').innerHTML='';toast(result.message);}catch(error){toast(error.message,'error');} }
 });
 
 async function boot() {
   const params=new URLSearchParams(location.search);
   if(params.has('reset')) { showRecovery('reset'); return; }
-  try { const result=await api('/api/admin/me');session.csrf=result.csrfToken;showApp(result.admin); }
+  try { const result=await api('/api/v1/admin/me');session.csrf=result.csrfToken;showApp(result.admin); }
   catch { showLogin(); }
 }
 boot();

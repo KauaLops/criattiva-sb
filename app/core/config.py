@@ -9,6 +9,11 @@ LOG = logging.getLogger("criattiva")
 IS_PRODUCTION = os.getenv("APP_ENV", os.getenv("NODE_ENV", "development")).lower() == "production"
 SESSION_COOKIE = "criattiva_admin_session"
 SESSION_SECONDS = 12 * 60 * 60
+# Versão atual da API. /api (sem versão) continua respondendo para manter compatibilidade.
+API_V1_PREFIX = "/api/v1"
+LEGACY_API_PREFIX = "/api"
+# Documentação interativa em /api/v1/docs: ligada fora de produção; em produção só com API_DOCS=true.
+API_DOCS = os.getenv("API_DOCS", "false" if IS_PRODUCTION else "true").strip().lower() == "true"
 # Login de clientes com Google (Google Identity Services). Vazio desliga o botão.
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 PUBLIC_DIR = ROOT / "public"

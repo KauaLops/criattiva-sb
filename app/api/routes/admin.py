@@ -10,10 +10,10 @@ from ...services.audit import audit
 from ...services.business_rules import normalize_setting_methods, validate_setting
 from ...services.resources import as_uuid
 
-router = APIRouter()
+router = APIRouter(tags=["Painel: gestão"])
 
 
-@router.get("/api/admin/dashboard")
+@router.get("/admin/dashboard", summary="Indicadores do dashboard")
 def dashboard(auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "dashboard")
@@ -40,7 +40,7 @@ def dashboard(auth: dict = Depends(auth_required)):
             "awaitingPayments": orders["awaiting_payment"], "activity": activity, "chart": chart}
 
 
-@router.get("/api/admin/audit")
+@router.get("/admin/audit", summary="Registro de auditoria")
 def get_audit(auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "audit")
@@ -48,7 +48,7 @@ def get_audit(auth: dict = Depends(auth_required)):
         return connection.execute("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200").fetchall()
 
 
-@router.get("/api/admin/admins")
+@router.get("/admin/admins", summary="Listar equipe administrativa")
 def list_admins(auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "admins")
@@ -56,7 +56,7 @@ def list_admins(auth: dict = Depends(auth_required)):
         return connection.execute("SELECT id,name,email,role,active,created_at FROM admins ORDER BY created_at DESC").fetchall()
 
 
-@router.post("/api/admin/admins", status_code=201)
+@router.post("/admin/admins", status_code=201, summary="Criar acesso administrativo")
 def create_admin(body: dict = Body(...), auth: dict = Depends(write_auth)):
     admin = return_admin(auth)
     require_capability(admin, "admins")
@@ -76,7 +76,7 @@ def create_admin(body: dict = Body(...), auth: dict = Depends(write_auth)):
     return row
 
 
-@router.patch("/api/admin/admins/{admin_id}")
+@router.patch("/admin/admins/{admin_id}", summary="Alterar acesso administrativo")
 def patch_admin(admin_id: str, body: dict = Body(...), auth: dict = Depends(write_auth)):
     admin = return_admin(auth)
     require_capability(admin, "admins")
@@ -100,7 +100,7 @@ def patch_admin(admin_id: str, body: dict = Body(...), auth: dict = Depends(writ
     return row
 
 
-@router.post("/api/admin/admins/{admin_id}/sessions/revoke")
+@router.post("/admin/admins/{admin_id}/sessions/revoke", summary="Encerrar sessões de um administrador")
 def revoke_admin_sessions(admin_id: str, auth: dict = Depends(write_auth)):
     admin = return_admin(auth)
     require_capability(admin, "admins")
@@ -114,7 +114,7 @@ def revoke_admin_sessions(admin_id: str, auth: dict = Depends(write_auth)):
     return {"message": "Sessões administrativas encerradas."}
 
 
-@router.get("/api/admin/settings")
+@router.get("/admin/settings", summary="Ler configurações da loja")
 def get_settings(auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "settings")
@@ -122,7 +122,7 @@ def get_settings(auth: dict = Depends(auth_required)):
         return connection.execute("SELECT setting_key AS key,value,updated_at FROM store_settings ORDER BY setting_key").fetchall()
 
 
-@router.put("/api/admin/settings/{key}")
+@router.put("/admin/settings/{key}", summary="Salvar uma configuração da loja")
 def put_setting(key: str, body: dict = Body(...), auth: dict = Depends(write_auth)):
     admin = return_admin(auth)
     require_capability(admin, "settings")
@@ -139,7 +139,7 @@ def put_setting(key: str, body: dict = Body(...), auth: dict = Depends(write_aut
     return row
 
 
-@router.get("/api/admin/policies/{policy_id}/versions")
+@router.get("/admin/policies/{policy_id}/versions", summary="Versões anteriores de uma política")
 def policy_versions(policy_id: str, auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "policies")
@@ -148,7 +148,7 @@ def policy_versions(policy_id: str, auth: dict = Depends(auth_required)):
         return connection.execute("SELECT id,title,content,changed_by,created_at FROM policy_versions WHERE policy_id=%s ORDER BY created_at DESC LIMIT 100", (policy_uuid,)).fetchall()
 
 
-@router.get("/api/admin/orders/{order_id}/details")
+@router.get("/admin/orders/{order_id}/details", summary="Detalhes de um pedido")
 def order_details(order_id: str, auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "orders")
@@ -161,7 +161,7 @@ def order_details(order_id: str, auth: dict = Depends(auth_required)):
     return {"order": order, "events": events}
 
 
-@router.get("/api/admin/customers/{customer_id}/orders")
+@router.get("/admin/customers/{customer_id}/orders", summary="Pedidos de um cliente")
 def customer_orders(customer_id: str, auth: dict = Depends(auth_required)):
     admin = return_admin(auth)
     require_capability(admin, "customers")

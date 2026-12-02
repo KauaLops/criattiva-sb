@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.errors import ForeignKeyViolation, IntegrityError, UniqueViolation
 
 from .core.errors import DomainError
-from .core.config import IS_PRODUCTION, LOG, PUBLIC_DIR, UPLOAD_DIR
+from .core.config import API_DOCS, API_V1_PREFIX, IS_PRODUCTION, LEGACY_API_PREFIX, LOG, PUBLIC_DIR, UPLOAD_DIR
 from .db import pool
 from .api.routes import admin, auth, customer_auth, health, resources, storefront, web
 
@@ -19,12 +19,40 @@ async def lifespan(_app: FastAPI):
     pool.close()
 
 
-app = FastAPI(title="Criattiva.sb API", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+API_DESCRIPTION = """API da loja Criattiva.sb e do painel administrativo.
+
+- Rotas do painel (`/admin/...`) exigem a sessão do painel; as de escrita também exigem o cabeçalho `x-csrf-token`.
+- Rotas da conta do cliente (`/store/auth/...`) e a finalização de pedido usam a sessão do cliente e o mesmo cabeçalho CSRF.
+- Erros sempre voltam como `{"error": "mensagem"}`.
+- O prefixo sem versão (`/api/...`) continua aceito por compatibilidade e responde com o cabeçalho `Deprecation: true`.
+"""
+DOCS_PATH = f"{API_V1_PREFIX}/docs"
+DOCS_CSP = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "img-src 'self' data: https://fastapi.tiangolo.com; connect-src 'self'; object-src 'none'; frame-ancestors 'none'"
+)
+app = FastAPI(
+    title="Criattiva.sb API",
+    version="1.0.0",
+    description=API_DESCRIPTION,
+    docs_url=DOCS_PATH if API_DOCS else None,
+    redoc_url=None,
+    openapi_url=f"{API_V1_PREFIX}/openapi.json" if API_DOCS else None,
+    lifespan=lifespan,
+)
 
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    path = request.url.path
+    if path.startswith(f"{LEGACY_API_PREFIX}/") and not path.startswith(f"{API_V1_PREFIX}/"):
+        # Rota antiga sem versão: continua funcionando, mas aponta para a versão atual.
+        response.headers["Deprecation"] = "true"
+        response.headers["Link"] = f'<{API_V1_PREFIX}{path[len(LEGACY_API_PREFIX):]}>; rel="successor-version"'
+    if path == DOCS_PATH:
+        # A página do Swagger UI carrega scripts do CDN e um script embutido; só ela recebe esta política.
+        response.headers["Content-Security-Policy"] = DOCS_CSP
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -73,8 +101,12 @@ async def unexpected_exception_handler(_request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"error": message})
 
 
-for route_module in (auth, customer_auth, admin, resources, storefront, web, health):
-    app.include_router(route_module.router)
+API_ROUTERS = (auth, customer_auth, admin, resources, storefront, health)
+for route_module in API_ROUTERS:
+    app.include_router(route_module.router, prefix=API_V1_PREFIX)
+for route_module in API_ROUTERS:
+    app.include_router(route_module.router, prefix=LEGACY_API_PREFIX, include_in_schema=False)
+app.include_router(web.router, include_in_schema=False)
 
 
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")

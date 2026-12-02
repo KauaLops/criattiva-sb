@@ -49,14 +49,21 @@ Abra `http://localhost:3000` para a loja e `http://localhost:3000/admin` para o 
 
 ## Verificação da API
 
-- `GET /api/health` confirma que o processo da API está respondendo. Não depende do banco de dados.
-- `GET /api/ready` verifica também a conexão com o PostgreSQL. Retorna HTTP `503` enquanto o banco estiver indisponível.
+- `GET /api/v1/health` confirma que o processo da API está respondendo. Não depende do banco de dados.
+- `GET /api/v1/ready` verifica também a conexão com o PostgreSQL. Retorna HTTP `503` enquanto o banco estiver indisponível.
 
 Esses endereços podem ser usados em verificações de disponibilidade durante a demonstração ou na hospedagem. Eles informam apenas o estado geral e não exibem credenciais nem detalhes da conexão.
 
+## Versões da API e documentação das rotas
+
+- A API atual fica em `/api/v1/...`, e o site e o painel já usam esse prefixo.
+- O prefixo antigo `/api/...` continua respondendo igual, para não quebrar páginas abertas ou integrações antigas. Essas respostas trazem os cabeçalhos `Deprecation: true` e `Link` apontando para a rota em `/api/v1`. Uma futura versão incompatível ganharia `/api/v2`, sem mexer na v1.
+- [docs/API.md](docs/API.md) lista todas as rotas, com método, tipo de acesso e descrição. O arquivo é gerado a partir do código com `python scripts/export_api_docs.py`, e um teste falha se ele ficar desatualizado.
+- A documentação interativa (Swagger) fica em `/api/v1/docs` e o esquema OpenAPI em `/api/v1/openapi.json`. Ficam ligados fora de produção. Em produção ficam desligados, a menos que `API_DOCS=true` esteja no `.env`.
+
 ## Listagens do painel
 
-`GET /api/admin/{seção}` (por exemplo `orders`, `products`, `reviews`) aceita paginação, busca e filtros:
+`GET /api/v1/admin/{seção}` (por exemplo `orders`, `products`, `reviews`) aceita paginação, busca e filtros:
 
 | Parâmetro | Uso |
 | --- | --- |
