@@ -72,4 +72,4 @@ for route_module in (auth, customer_auth, admin, resources, storefront, web, hea
 
 
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
-app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")
+app.mount("/", StaticFiles(directory=PUBLIC_DIR), name="public")
