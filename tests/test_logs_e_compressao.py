@@ -52,7 +52,7 @@ def test_log_da_requisicao_tem_campos_e_mesmo_id(client, http_logs):
 
 
 def test_arquivos_estaticos_nao_entram_no_log(client, http_logs):
-    client.get("/js/admin.js")
+    client.get("/js/admin/resources.js")
     assert [item.path for item in http_logs] == []
 
 
@@ -98,7 +98,7 @@ def test_erro_interno_devolve_id_para_rastrear(client, http_logs):
 # ---------- Compressão ----------
 
 def test_arquivos_grandes_vem_comprimidos(client):
-    response = client.get("/js/admin.js", headers={"Accept-Encoding": "gzip"})
+    response = client.get("/js/admin/resources.js", headers={"Accept-Encoding": "gzip"})
     assert response.headers.get("content-encoding") == "gzip"
     assert "function" in response.text
 

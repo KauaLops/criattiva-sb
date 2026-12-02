@@ -70,6 +70,6 @@ def test_docs_api_md_esta_atualizado(client):
 
 def test_front_usa_somente_a_v1():
     unversioned = []
-    for script in (ROOT / "public" / "js").glob("*.js"):
+    for script in (ROOT / "public" / "js").rglob("*.js"):
         unversioned += [f"{script.name}: {match}" for match in re.findall(r"[`'\"]/api/(?!v1/)[^`'\"]*", script.read_text(encoding="utf-8"))]
     assert unversioned == []

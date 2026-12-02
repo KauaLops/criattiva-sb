@@ -248,8 +248,8 @@ def test_health_e_ready(client):
 # ---------- Páginas e arquivos estáticos ----------
 
 @pytest.mark.parametrize("path,marker", [
-    ("/", '/js/store.js'),
-    ("/admin", '/js/admin.js'),
+    ("/", '/js/store/main.js'),
+    ("/admin", '/js/admin/main.js'),
     ("/novidades", '/js/news.js'),
     ("/pagina/sobre", '/js/page.js'),
 ])
