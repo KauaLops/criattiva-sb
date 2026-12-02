@@ -62,6 +62,7 @@ Esses endereços podem ser usados em verificações de disponibilidade durante a
 - `app/api/routes/resources.py` trata CRUD do painel, lixeira e envio de imagens.
 - `app/api/routes/storefront.py` contém os endpoints públicos da loja.
 - `app/api/routes/web.py` serve as páginas HTML.
+- `public/` guarda o front-end: `html/` com as páginas, `css/` com os estilos, `js/` com os scripts e `assets/` com as imagens. As páginas são servidas por `web.py` em `/`, `/admin`, `/novidades` e `/pagina/{slug}`; os arquivos ficam em `/css/...`, `/js/...` e `/assets/...`.
 - `app/core/` guarda configurações, constantes e dependências compartilhadas.
 - `app/services/` reúne auditoria, limite de tentativas, autenticação administrativa e normalização de registros.
 - `app/db.py` configura o pool de conexões; `app/security.py` trata permissões, senhas e sessões.
@@ -74,7 +75,8 @@ Esses endereços podem ser usados em verificações de disponibilidade durante a
 - O código verifica as permissões no backend para administrador principal, conteúdo e vendas.
 - Senhas são armazenadas com bcrypt. Defina `APP_ENV=production`, HTTPS e um `SESSION_SECRET` aleatório com pelo menos 32 caracteres na hospedagem.
 - Recuperação por e-mail exige configuração SMTP no `.env`. Sem SMTP, o formulário não envia o link.
-- O cadastro e a recuperação de senha de clientes exigem `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`. Para habilitar o botão do Google, crie um OAuth Client ID do tipo Web e configure `GOOGLE_CLIENT_ID`; adicione a origem da loja às origens autorizadas no Google Cloud (por exemplo, `http://localhost:3000` no desenvolvimento e o domínio HTTPS da loja em produção).
+- O cadastro por e-mail e a recuperação de senha enviam códigos de confirmação e exigem `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e `SMTP_PASS`. Para testar com Gmail, use `smtp.gmail.com`, porta `587`, STARTTLS (`SMTP_SECURE=false`), o endereço remetente em `SMTP_USER` e uma senha de app em `SMTP_PASS`; `SMTP_FROM` pode ficar vazio para usar o remetente autenticado. A senha de app exige a verificação em duas etapas da Conta Google e não deve ser a senha normal da conta. Consulte [como criar senhas de app](https://support.google.com/accounts/answer/185833) e as [configurações SMTP do Gmail](https://support.google.com/mail/answer/7104828).
+- Para habilitar o botão do Google, crie um OAuth Client ID do tipo Web e configure `GOOGLE_CLIENT_ID`; adicione a origem da loja às origens autorizadas no Google Cloud (por exemplo, `http://localhost:3000` no desenvolvimento e o domínio HTTPS da loja em produção).
 - A configuração inicial habilita logs de atividade e exclusão lógica para registros que podem ser restaurados pela lixeira.
 
 ## Funcionalidades
@@ -89,7 +91,36 @@ Para atualizar um banco existente com as correções de slug das novidades, as o
 
 A loja envia pedidos para a API. O servidor confere preço, estoque e opções de personalização antes de gravar o pedido e atualizar o estoque. As formas de pagamento e entrega podem ser configuradas no painel. Em **Configurações → Modalidades de entrega**, confira o CEP de origem da loja (Serra Branca: 58580-000) e mantenha as opções **Entrega a domicílio** e **Busca na Loja**. A busca na loja não tem frete; a entrega na mesma cidade custa R$ 2,00 por pedido. Para outras cidades, o sistema estima a distância entre os CEPs: até 40 km estimados, o frete é R$ 8,00; acima disso, acrescenta R$ 0,50 por km excedente. A distância é aproximada e depende da localização disponível para cada CEP.
 
-Para oferecer Pix, acesse **Configurações → Formas de pagamento** e informe a chave Pix da loja, o nome do recebedor e a cidade da conta. Depois que o cliente enviar o pedido, a loja gera um QR Code e um código Pix copia e cola com o valor exato, incluindo o frete. O pedido aparece no painel como recebido e com pagamento pendente; a equipe confirma o pagamento manualmente no painel.
+Para oferecer Pix, acesse **Configurações → Formas de pagamento** e informe a chave Pix da loja, o nome do recebedor e a cidade da conta. Depois que o cliente enviar o pedido, a loja gera um QR Code e um código Pix copia e cola com o valor exato, incluindo o frete. O pedido aparece no painel como recebido e com pagamento pendente; a equipe confirma o pagamento manualmente no painel. Sem os três dados (chave, nome do recebedor e cidade) preenchidos e válidos, a opção Pix não aparece na loja e é recusada no checkout.
+
+## Hospedagem atrás de proxy
+
+O limite de tentativas (login, cadastro, pedidos, avaliações etc.) conta por IP. Se a API roda atrás de um proxy reverso ou de uma plataforma de hospedagem, o Uvicorn precisa confiar no proxy para enxergar o IP real do cliente; senão todos os clientes dividem o mesmo limite. Informe os IPs do proxy:
+
+```powershell
+python -m uvicorn app.main:app --port 3000 --proxy-headers --forwarded-allow-ips="IP_DO_PROXY"
+```
+
+Use `--forwarded-allow-ips="*"` apenas quando a API não puder ser acessada diretamente, só pelo proxy. A contagem fica na memória de cada processo: com vários workers, cada um conta separado.
+
+## Testes
+
+Os testes usam um banco PostgreSQL próprio, que é apagado e recriado a cada execução. **Nunca aponte para o banco da loja nem para o Supabase.**
+
+```powershell
+createdb criattiva_sb_test
+$env:TEST_DATABASE_URL="postgresql://postgres:SUA_SENHA@localhost:5432/criattiva_sb_test"
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Sem `TEST_DATABASE_URL`, os testes que precisam do banco são pulados e só os testes de regras rodam.
+
+## Migrações do banco
+
+`python scripts/migrate.py` aplica, em ordem, os arquivos de `db/migrations/` que ainda não rodaram nesse banco. Cada um roda uma única vez, dentro de uma transação, e fica registrado na tabela `schema_migrations`. Se um arquivo falhar, nada dele fica aplicado. Para ver a situação sem alterar nada, use `python scripts/migrate.py --status`.
+
+Para mudar o banco, crie um arquivo novo com o próximo número (por exemplo `005_adiciona_cupons.sql`). **Não edite uma migração que já foi aplicada**: ela não roda de novo, e o script avisa que o arquivo mudou. Na primeira execução num banco antigo, sem `schema_migrations`, os arquivos 001 a 004 são aplicados de novo e registrados; eles são idempotentes, então isso não altera os dados.
 
 ## Backup do banco
 
