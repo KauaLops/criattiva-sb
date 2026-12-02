@@ -146,6 +146,26 @@ python -m pytest
 
 Sem `TEST_DATABASE_URL`, os testes que precisam do banco são pulados e só os testes de regras rodam.
 
+### Testes no navegador
+
+`tests/e2e/` abre a loja e o painel num Chromium de verdade, com o Playwright. Esses testes:
+
+- fazem uma compra completa, do carrinho até o login e o pedido gravado;
+- criam um produto pelo formulário do painel;
+- usam a paginação e os filtros de pedidos;
+- conferem o uso pelo teclado: Esc fecha janelas, o foco volta ao botão que abriu e existe o link "Pular para o conteúdo";
+- rodam o axe-core nas páginas, com as regras WCAG 2.1 A e AA, e falham se houver problema de acessibilidade, como contraste, rótulos ou marcos da página;
+- falham também se aparecer qualquer erro de JavaScript.
+
+Para rodá-los, instale o navegador uma vez:
+
+```powershell
+python -m playwright install chromium
+python -m pytest
+```
+
+Sem o Chromium instalado, esses testes são pulados. Para usar um Chrome que já está no computador, defina `E2E_BROWSER` com o caminho do executável.
+
 ## Migrações do banco
 
 `python scripts/migrate.py` aplica, em ordem, os arquivos de `db/migrations/` que ainda não rodaram nesse banco. Cada um roda uma única vez, dentro de uma transação, e fica registrado na tabela `schema_migrations`. Se um arquivo falhar, nada dele fica aplicado. Para ver a situação sem alterar nada, use `python scripts/migrate.py --status`.

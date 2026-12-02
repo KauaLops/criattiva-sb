@@ -44,7 +44,7 @@ async function showPolicy(key) {
     const policy = rows.find((item) => item.policy_key === key);
     if (!policy) return;
     const modal = $('#site-modal');
-    modal.innerHTML = `<article class="site-modal-card"><button class="site-modal-close" data-close-site-modal>×</button><span class="section-kicker">ATUALIZADO EM ${escapeHtml(date(policy.updated_at))}</span><h2>${escapeHtml(policy.title)}</h2><p>${escapeHtml(policy.content)}</p></article>`;
+    modal.innerHTML = `<article class="site-modal-card"><button class="site-modal-close" type="button" data-close-site-modal aria-label="Fechar">×</button><span class="section-kicker">ATUALIZADO EM ${escapeHtml(date(policy.updated_at))}</span><h2>${escapeHtml(policy.title)}</h2><p>${escapeHtml(policy.content)}</p></article>`;
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
   } catch {}
@@ -220,7 +220,13 @@ document.addEventListener('submit', (event) => {
   }
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && $('#account-modal')?.classList.contains('open')) closeCustomerAccount();
+  if (event.key !== 'Escape') return;
+  if ($('#account-modal')?.classList.contains('open')) closeCustomerAccount();
+  const siteModal = $('#site-modal');
+  if (siteModal?.classList.contains('open')) {
+    siteModal.classList.remove('open');
+    siteModal.setAttribute('aria-hidden', 'true');
+  }
 });
 document.addEventListener(
   'error',

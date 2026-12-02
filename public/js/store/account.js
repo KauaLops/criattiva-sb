@@ -303,7 +303,8 @@ function acceptCustomerSession(data) {
 }
 async function submitCustomerAuth(event) {
   event.preventDefault();
-  const form = event.currentTarget,
+  // O evento vem do listener em document; currentTarget seria o document, e não o formulário.
+  const form = event.target,
     mode = form.dataset.mode,
     feedback = $('#customer-auth-feedback'),
     button = form.querySelector('button[type="submit"]'),

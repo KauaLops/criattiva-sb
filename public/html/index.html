@@ -5,15 +5,16 @@
   <meta name="description" content="Produtos criativos e personalizados para momentos especiais.">
   <title>Criattiva.sb — Criatividade em cada detalhe</title>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="icon" type="image/png" href="/assets/criattiva-favicon.png?v=criattiva-brand-1"><link rel="stylesheet" href="/css/store.css?v=customer-login-modal-2"><script src="/js/store/core.js?v=split-1" defer></script><script src="/js/store/home.js?v=split-1" defer></script><script src="/js/store/cart.js?v=split-1" defer></script><script src="/js/store/account.js?v=split-1" defer></script><script src="/js/store/checkout.js?v=split-1" defer></script><script src="/js/store/main.js?v=split-1" defer></script>
+  <link rel="icon" type="image/png" href="/assets/criattiva-favicon.png?v=criattiva-brand-1"><link rel="stylesheet" href="/css/store.css?v=a11y-1"><script src="/js/store/core.js?v=a11y-1" defer></script><script src="/js/store/home.js?v=a11y-1" defer></script><script src="/js/store/cart.js?v=a11y-1" defer></script><script src="/js/store/account.js?v=a11y-1" defer></script><script src="/js/store/checkout.js?v=a11y-1" defer></script><script src="/js/store/main.js?v=a11y-1" defer></script>
 </head>
 <body>
-  <div class="announcement" id="announcement">Criado com carinho, pensado para você <span>✦</span></div>
+  <a class="skip-link" href="#store-main">Pular para o conteúdo</a>
+  <aside class="announcement" id="announcement" aria-label="Aviso da loja">Criado com carinho, pensado para você <span aria-hidden="true">✦</span></aside>
   <header class="store-header"><div class="header-inner"><a href="/" class="store-brand" id="store-brand"><img class="store-logo" src="/assets/criattiva-logo-horizontal.png" alt="Criattiva Gráfica &amp; Personalizados"></a><nav id="main-nav" class="main-nav"><a href="/#produtos">Produtos</a><a href="/#novidades">Novidades</a><a href="/#sobre">Sobre</a><a href="/#contato">Contato</a></nav><div class="header-actions"><button class="customer-account-trigger" id="customer-account-trigger" type="button">Login</button><button class="cart-trigger" id="cart-trigger" aria-label="Abrir carrinho">Sacola <span class="cart-count" id="cart-count">0</span></button><button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Abrir menu">☰</button></div></div></header>
-  <main id="store-main"><div class="store-loading">Preparando uma vitrine cheia de ideias…</div></main>
+  <main id="store-main" tabindex="-1"><div class="store-loading">Preparando uma vitrine cheia de ideias…</div></main>
   <footer class="store-footer" id="store-footer"></footer>
-  <div id="cart-layer" class="cart-layer" aria-hidden="true"><div class="cart-scrim" data-close-cart></div><aside class="cart-drawer"><div class="cart-head"><div><span class="eyebrow">SUA ESCOLHA</span><h2>Sacola</h2></div><button class="close-cart" data-close-cart aria-label="Fechar sacola">×</button></div><div id="cart-content" class="cart-content"></div></aside></div>
+  <div id="cart-layer" class="cart-layer" aria-hidden="true"><div class="cart-scrim" data-close-cart></div><aside class="cart-drawer" aria-label="Sacola de compras"><div class="cart-head"><div><span class="eyebrow">SUA ESCOLHA</span><h2>Sacola</h2></div><button class="close-cart" data-close-cart aria-label="Fechar sacola">×</button></div><div id="cart-content" class="cart-content"></div></aside></div>
   <div id="account-modal" class="account-modal" aria-hidden="true"><button class="account-modal-scrim" type="button" data-close-account aria-label="Fechar janela de login"></button><section class="account-dialog" role="dialog" aria-modal="true" aria-labelledby="account-modal-title"><button class="account-modal-close" type="button" data-close-account aria-label="Fechar">×</button><div id="account-modal-content"></div></section></div>
-  <div id="site-modal" class="site-modal" aria-hidden="true"></div>
+  <div id="site-modal" class="site-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Detalhes"></div>
 </body>
 </html>

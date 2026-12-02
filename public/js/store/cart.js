@@ -52,7 +52,7 @@ function showCustomization(product, options) {
       return `<div class="field-group"><label for="${id}">${escapeHtml(name)}${required ? ' *' : ''}</label>${control}</div>`;
     })
     .join('');
-  modal.innerHTML = `<article class="site-modal-card"><button class="site-modal-close" data-close-site-modal>×</button><span class="section-kicker">FEITO DO SEU JEITO</span><h2>${escapeHtml(product.title)}</h2><p>Escolha as opções de personalização para este produto.</p><form id="custom-product-form" data-product="${escapeHtml(product.id)}" class="checkout-form">${controls}<button class="store-button full">Adicionar à sacola · ${money(product.price)}</button></form></article>`;
+  modal.innerHTML = `<article class="site-modal-card"><button class="site-modal-close" type="button" data-close-site-modal aria-label="Fechar">×</button><span class="section-kicker">FEITO DO SEU JEITO</span><h2>${escapeHtml(product.title)}</h2><p>Escolha as opções de personalização para este produto.</p><form id="custom-product-form" data-product="${escapeHtml(product.id)}" class="checkout-form">${controls}<button class="store-button full">Adicionar à sacola · ${money(product.price)}</button></form></article>`;
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
 }

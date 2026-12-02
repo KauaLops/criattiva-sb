@@ -283,6 +283,36 @@ document.addEventListener('submit', async (event) => {
   }
 });
 
+// Janelas (modais) acessíveis: toda .modal-card vira um diálogo com nome, o foco entra nela ao abrir,
+// Esc fecha e, ao fechar, o foco volta para o botão que abriu.
+let modalOpener = null;
+function prepareModal(card) {
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+  const title = card.querySelector('h2');
+  if (title) {
+    title.id ||= `modal-title-${Date.now()}`;
+    card.setAttribute('aria-labelledby', title.id);
+  }
+  card.querySelectorAll('.modal-close').forEach((close) => close.setAttribute('aria-label', 'Fechar'));
+  const first = card.querySelector('input:not([type=hidden]):not([readonly]), select, textarea, button:not(.modal-close)');
+  (first || card).focus({ preventScroll: true });
+}
+new MutationObserver(() => {
+  const card = $('#modal-root .modal-card');
+  if (card && !card.hasAttribute('role')) {
+    if (!modalOpener) modalOpener = document.activeElement;
+    prepareModal(card);
+  } else if (!card && modalOpener) {
+    if (document.contains(modalOpener)) modalOpener.focus({ preventScroll: true });
+    modalOpener = null;
+  }
+}).observe($('#modal-root'), { childList: true, subtree: true });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && $('#modal-root .modal-card')) $('#modal-root').innerHTML = '';
+});
+
 async function boot() {
   const params = new URLSearchParams(location.search);
   if (params.has('reset')) {

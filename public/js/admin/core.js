@@ -52,12 +52,16 @@ async function api(url, options = {}) {
 function showLogin() {
   session = { admin: null, csrf: '' };
   $('#admin-app').classList.add('hidden');
+  $('#admin-app').hidden = true;
   $('#auth-screen').classList.remove('hidden');
+  $('#auth-screen').hidden = false;
 }
 function showApp(admin) {
   session.admin = admin;
   $('#auth-screen').classList.add('hidden');
+  $('#auth-screen').hidden = true;
   $('#admin-app').classList.remove('hidden');
+  $('#admin-app').hidden = false;
   $('#user-name').textContent = admin.name;
   $('#user-role').textContent = roleLabels[admin.role] || 'Equipe';
   $('#avatar').textContent = (admin.name || 'C').trim().charAt(0).toUpperCase();
@@ -96,7 +100,11 @@ async function navigate(page) {
     toast('Seu perfil não tem acesso a esta área.', 'error');
     return;
   }
-  $$('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.page === page));
+  $$('.nav-item').forEach((item) => {
+    item.classList.toggle('active', item.dataset.page === page);
+    if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
   $('#page-crumb').textContent = labelPage(page);
   $('#sidebar').classList.remove('open');
   $('#mobile-scrim').classList.remove('show');
