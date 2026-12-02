@@ -8,3 +8,5 @@
 .image-preview{margin-top:8px}.image-preview:empty{display:none}.image-preview img{display:block;max-width:100%;max-height:170px;object-fit:contain;object-position:left center;border:1px solid var(--line);border-radius:9px;background:#f7f9fa}.image-preview:not(:has(img)){font-size:10px;line-height:1.5;color:#a83d51}
 
 .shipping-settings-fields{margin-top:16px;padding-top:16px;border-top:1px solid #e5ecec}
+.table-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.table-filters select.search-box{background:#fff;max-width:200px;color:var(--ink)}.table-pager{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line)}.table-pager:empty{display:none}.button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+@media(max-width:760px){.table-filters{width:100%}.table-filters>*{flex:1 1 140px;max-width:none!important}.table-pager{justify-content:space-between}}

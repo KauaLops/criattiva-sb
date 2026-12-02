@@ -54,18 +54,31 @@ Abra `http://localhost:3000` para a loja e `http://localhost:3000/admin` para o 
 
 Esses endereços podem ser usados em verificações de disponibilidade durante a demonstração ou na hospedagem. Eles informam apenas o estado geral e não exibem credenciais nem detalhes da conexão.
 
+## Listagens do painel
+
+`GET /api/admin/{seção}` (por exemplo `orders`, `products`, `reviews`) aceita paginação, busca e filtros:
+
+| Parâmetro | Uso |
+| --- | --- |
+| `page` | Página desejada, a partir de 1. Sem `page`, a resposta continua sendo a lista simples de até 500 registros. |
+| `per_page` | Itens por página (padrão 20, máximo 100). |
+| `q` | Busca por texto nos campos principais da seção (até 100 caracteres). |
+| filtros | `orders`: `status`, `payment_status`; `products`: `active`, `featured`, `category_id`; `categories` e `banners`: `active`; `news` e `pages`: `status`; `quote_requests`: `status`; `reviews`: `approved`. |
+
+Com `page`, a resposta é `{"items": [...], "total": 45, "page": 1, "per_page": 20, "pages": 3}`. Valores inválidos retornam HTTP 400 com a mensagem em `error`. Os campos pesquisados e os filtros de cada seção ficam em `RESOURCE_LISTING`, em `app/core/constants.py`.
+
 ## Organização do backend
 
 - `app/main.py` configura o FastAPI, ciclo de vida do banco, cabeçalhos, tratamento de erros e arquivos estáticos.
 - `app/api/routes/auth.py` concentra login, sessões e redefinição de senha.
 - `app/api/routes/admin.py` reúne dashboard, equipe administrativa, configurações, clientes e pedidos.
-- `app/api/routes/resources.py` trata CRUD do painel, lixeira e envio de imagens.
+- `app/api/routes/resources.py` recebe as rotas do CRUD do painel, lixeira e envio de imagens; as regras ficam em `app/services/admin_resources.py` e o SQL em `app/repositories/admin_resources.py`.
 - `app/api/routes/storefront.py` contém os endpoints públicos da loja.
 - `app/api/routes/web.py` serve as páginas HTML.
 - `public/` guarda o front-end: `html/` com as páginas, `css/` com os estilos, `js/` com os scripts e `assets/` com as imagens. As páginas são servidas por `web.py` em `/`, `/admin`, `/novidades` e `/pagina/{slug}`; os arquivos ficam em `/css/...`, `/js/...` e `/assets/...`.
 - `app/core/` guarda configurações, constantes e dependências compartilhadas.
 - `app/services/` reúne as regras de negócio (por exemplo `checkout.py`, que cria pedidos), auditoria, limite de tentativas, autenticação administrativa e normalização de registros. Os serviços não dependem do FastAPI: erros de regra são `DomainError` (`app/core/errors.py`), convertidos em resposta HTTP pelo tratador global em `main.py`.
-- `app/repositories/` concentra o SQL de cada área (pedidos e configurações), e `app/schemas/` guarda os DTOs que validam o JSON recebido (como `CheckoutRequest`). As rotas em `app/api/routes/` só recebem a requisição, chamam o serviço e devolvem a resposta. As demais áreas serão migradas para esse padrão aos poucos.
+- `app/repositories/` concentra o SQL de cada área (pedidos, configurações, auditoria e CRUD do painel), e `app/schemas/` guarda os DTOs que validam os dados recebidos (como `CheckoutRequest` e `ListQuery`). As rotas em `app/api/routes/` só recebem a requisição, conferem a permissão, chamam o serviço e devolvem a resposta. As demais áreas serão migradas para esse padrão aos poucos.
 - `app/db.py` configura o pool de conexões; `app/security.py` trata permissões, senhas e sessões.
 - As validações comerciais estão centralizadas em `app/services/business_rules.py` e documentadas em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 

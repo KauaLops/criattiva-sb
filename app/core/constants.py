@@ -13,6 +13,23 @@ RESOURCES: dict[str, dict[str, Any]] = {
     "reviews": {"table": "reviews", "capability": "reviews", "fields": ["approved", "featured"], "boolean": ["approved", "featured"], "noCreate": True},
     "policies": {"table": "policies", "capability": "policies", "fields": ["policy_key", "title", "content"], "noDelete": True},
 }
+ORDER_STATUSES = ("aguardando_pagamento", "recebido", "em_producao", "enviado", "concluido", "cancelado")
+PAYMENT_STATUSES = ("pendente", "pago", "reembolsado")
+QUOTE_STATUSES = ("nova", "em_atendimento", "respondida", "concluida", "arquivada")
+# Busca e filtros aceitos na listagem paginada do painel. "search" lista as colunas
+# pesquisadas com ILIKE; "filters" aceita "boolean", "uuid" ou uma tupla de valores permitidos.
+RESOURCE_LISTING: dict[str, dict[str, Any]] = {
+    "products": {"search": ["title", "slug", "description"], "filters": {"active": "boolean", "featured": "boolean", "category_id": "uuid"}},
+    "categories": {"search": ["name", "slug"], "filters": {"active": "boolean"}},
+    "news": {"search": ["title", "slug", "excerpt", "category"], "filters": {"status": ("draft", "scheduled", "published")}},
+    "banners": {"search": ["title", "description", "placement"], "filters": {"active": "boolean"}},
+    "pages": {"search": ["title", "slug"], "filters": {"status": ("draft", "published")}},
+    "customers": {"search": ["name", "email", "phone"], "filters": {}},
+    "orders": {"search": ["order_number", "customer_name", "customer_email", "status"], "filters": {"status": ORDER_STATUSES, "payment_status": PAYMENT_STATUSES}},
+    "quote_requests": {"search": ["name", "email", "phone", "details", "status"], "filters": {"status": QUOTE_STATUSES}},
+    "reviews": {"search": ["customer_name", "comment"], "filters": {"approved": "boolean"}},
+    "policies": {"search": ["policy_key", "title"], "filters": {}},
+}
 SETTINGS_KEYS = {"company", "branding", "home", "footer", "maintenance", "seo", "header_menu", "payments", "shipping", "automessages"}
 IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 RATE_WINDOWS = {"login": (8, 15 * 60), "recovery": (4, 60 * 60), "customer_login": (8, 15 * 60), "customer_register": (5, 60 * 60), "customer_verify": (10, 15 * 60), "customer_google": (10, 15 * 60), "customer_recovery": (4, 60 * 60), "customer_password_reset": (10, 15 * 60), "quote": (5, 60 * 60), "review": (5, 60 * 60), "shipping_quote": (30, 60), "order": (10, 60 * 60)}

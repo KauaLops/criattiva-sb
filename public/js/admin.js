@@ -9,6 +9,21 @@ let currentSettings = {};
 let currentRows = [];
 let currentAdmins = [];
 let currentTrashResource = '';
+const PER_PAGE = 20;
+let listState = { resource: '', page: 1, q: '', filters: {}, total: 0, pages: 1 };
+let listRequest = 0;
+let searchTimer = null;
+// Filtros exibidos acima de cada lista. Valores simples usam o rótulo de statusLabel().
+const listFilters = {
+  orders: [['status','Andamento',['aguardando_pagamento','recebido','em_producao','enviado','concluido','cancelado']],['payment_status','Pagamento',['pendente','pago','reembolsado']]],
+  quote_requests: [['status','Situação',['nova','em_atendimento','respondida','concluida','arquivada']]],
+  products: [['active','Situação',[['true','Ativos'],['false','Inativos']]],['featured','Destaque',[['true','Em destaque'],['false','Sem destaque']]]],
+  categories: [['active','Situação',[['true','Ativas'],['false','Inativas']]]],
+  banners: [['active','Situação',[['true','Ativos'],['false','Inativos']]]],
+  news: [['status','Situação',['draft','scheduled','published']]],
+  pages: [['status','Situação',['draft','published']]],
+  reviews: [['approved','Moderação',[['true','Aprovadas'],['false','Aguardando aprovação']]]],
+};
 
 const roleLabels = { principal: 'Administrador principal', conteudo: 'Administrador de conteúdo', vendas: 'Administrador de vendas' };
 const sectionInfo = {
@@ -125,22 +140,49 @@ function activityText(item) {
   return `${verbs[item.action] || item.action} ${entities[item.entity] || item.entity}${item.entity_id && !['login','logout','login_failed'].includes(item.action) ? ` · ${String(item.entity_id).slice(0,8)}` : ''}`;
 }
 
-async function renderResource(resource, filter = '') {
+async function renderResource(resource, keepState = false) {
   if(ordersRefreshTimer){clearInterval(ordersRefreshTimer);ordersRefreshTimer=null;}
+  clearTimeout(searchTimer);
+  if (!keepState || listState.resource !== resource) listState = { resource, page: 1, q: '', filters: {}, total: 0, pages: 1 };
   activeResource = resource;
   const cfg = configs[resource];
   const [title, description, noun] = sectionInfo[resource];
   const add = cfg.create ? button(`＋ Adicionar ${noun}`, `data-create="${resource}"`) : '';
-  main.innerHTML = `${head(title,description,add)}<div class="table-panel"><div class="table-tools"><span class="field-hint" id="table-count">Carregando registros…</span><input class="search-box" type="search" id="table-search" placeholder="Buscar ${esc(noun)}…" value="${esc(filter)}"></div><div class="table-scroll" id="table-container"></div></div>`;
+  main.innerHTML = `${head(title,description,add)}<div class="table-panel"><div class="table-tools"><span class="field-hint" id="table-count" aria-live="polite">Carregando registros…</span><div class="table-filters">${filterControls(resource)}<input class="search-box" type="search" id="table-search" aria-label="Buscar ${esc(noun)}" placeholder="Buscar ${esc(noun)}…" value="${esc(listState.q)}"></div></div><div class="table-scroll" id="table-container"></div><nav class="table-pager" id="table-pager" aria-label="Paginação"></nav></div>`;
   try {
     if (resource === 'products') { try { categories = await api('/api/admin/categories'); } catch { categories = []; } }
-    currentRows = await api(`/api/admin/${resource}`);
-    drawTable(resource, currentRows, filter);
+    await loadPage();
     if(resource==='orders')ordersRefreshTimer=setInterval(async()=>{
       if(activeResource!=='orders'||$('#modal-root')?.innerHTML.trim())return;
-      try{currentRows=await api('/api/admin/orders');drawTable('orders',$('#table-search')?.value||'');}catch{}
+      try{await loadPage();}catch{}
     },10000);
-  } catch (error) { $('#table-container').innerHTML = `<div class="empty-table"><h3>Não foi possível carregar os registros</h3><p>${esc(error.message)}</p></div>`; }
+  } catch (error) { showListError(error); }
+}
+function filterControls(resource) {
+  return (listFilters[resource] || []).map(([name,label,options])=>`<select class="search-box" data-list-filter="${esc(name)}" aria-label="${esc(label)}"><option value="">${esc(label)}: todos</option>${options.map(option=>{const [value,text]=Array.isArray(option)?option:[option,statusLabel(option)];return `<option value="${esc(value)}"${listState.filters[name]===value?' selected':''}>${esc(text)}</option>`;}).join('')}</select>`).join('');
+}
+function hasListFilter() { return Boolean(listState.q) || Object.values(listState.filters).some(value => value !== ''); }
+// Busca uma página na API. Respostas antigas (de uma busca já substituída) são descartadas.
+async function loadPage() {
+  const resource = listState.resource;
+  const ticket = ++listRequest;
+  const params = new URLSearchParams({ page: String(listState.page), per_page: String(PER_PAGE) });
+  if (listState.q) params.set('q', listState.q);
+  for (const [name, value] of Object.entries(listState.filters)) if (value !== '') params.set(name, value);
+  const data = await api(`/api/admin/${resource}?${params}`);
+  if (ticket !== listRequest || resource !== activeResource) return;
+  if (data.total && data.page > data.pages) { listState.page = data.pages; return loadPage(); }
+  Object.assign(listState, { page: data.page, total: data.total, pages: data.pages });
+  currentRows = data.items;
+  drawTable(resource, currentRows);
+  drawPager();
+}
+function showListError(error) { const container=$('#table-container'); if(container)container.innerHTML = `<div class="empty-table"><h3>Não foi possível carregar os registros</h3><p>${esc(error.message)}</p></div>`; }
+async function reloadList() { try { await loadPage(); } catch (error) { toast(error.message,'error'); } }
+function drawPager() {
+  const pager = $('#table-pager'); if (!pager) return;
+  const { page, pages } = listState;
+  pager.innerHTML = pages > 1 ? `<button class="button button-small button-secondary" data-list-page="${page-1}"${page<=1?' disabled':''}>‹ Anterior</button><span class="field-hint">Página ${page} de ${pages}</span><button class="button button-small button-secondary" data-list-page="${page+1}"${page>=pages?' disabled':''}>Próxima ›</button>` : '';
 }
 function fieldDisplay(resource, row, field) {
   let value = row[field];
@@ -156,15 +198,14 @@ function fieldDisplay(resource, row, field) {
 }
 function statusLabel(value) { return ({draft:'Rascunho',scheduled:'Agendada',published:'Publicada',aguardando_pagamento:'Aguardando Pix',recebido:'Recebido',em_producao:'Em produção',enviado:'Enviado',concluido:'Concluído',cancelado:'Cancelado',pendente:'Pendente',pago:'Pago',reembolsado:'Reembolsado',nova:'Nova',em_atendimento:'Em atendimento',respondida:'Respondida',arquivada:'Arquivada'})[value] || value || '—'; }
 function statusClass(value) { return ['published','pago','concluido','respondida'].includes(value) ? 'good' : ['cancelado','reembolsado','arquivada'].includes(value) ? 'bad' : ['draft','scheduled','nova','recebido','aguardando_pagamento'].includes(value) ? 'warning' : ''; }
-function drawTable(resource, rows, filter = '') {
+function drawTable(resource, rows) {
   const cfg = configs[resource];
-  const search = filter.toLocaleLowerCase('pt-BR');
-  const shown = rows.filter(row => !search || Object.values(row).some(value => String(value ?? '').toLocaleLowerCase('pt-BR').includes(search)));
-  const count = $('#table-count'); if (count) count.textContent = `${shown.length} ${shown.length === 1 ? 'registro' : 'registros'}`;
+  const filtered = hasListFilter();
+  const count = $('#table-count'); if (count) count.textContent = `${listState.total} ${listState.total === 1 ? 'registro' : 'registros'}`;
   const container = $('#table-container'); if (!container) return;
-  if (!shown.length) { container.innerHTML = `<div class="empty-table"><div class="empty-icon">${resource==='products'?'▧':resource==='news'?'✳':'✧'}</div><h3>${rows.length ? 'Nenhum resultado encontrado' : 'Ainda não há registros'}</h3><p>${rows.length ? 'Experimente outro termo de busca.' : 'Os registros que você adicionar aparecerão aqui.'}</p>${cfg.create && !rows.length ? button(`＋ Adicionar ${sectionInfo[resource][2]}`,`data-create="${resource}"`):''}</div>`; return; }
+  if (!rows.length) { container.innerHTML = `<div class="empty-table"><div class="empty-icon">${resource==='products'?'▧':resource==='news'?'✳':'✧'}</div><h3>${filtered ? 'Nenhum resultado encontrado' : 'Ainda não há registros'}</h3><p>${filtered ? 'Experimente outro termo de busca ou outro filtro.' : 'Os registros que você adicionar aparecerão aqui.'}</p>${cfg.create && !filtered ? button(`＋ Adicionar ${sectionInfo[resource][2]}`,`data-create="${resource}"`):''}</div>`; return; }
   const columns = cfg.columns;
-  container.innerHTML = `<table><thead><tr>${columns.map(c=>`<th>${esc(c[1])}</th>`).join('')}<th class="table-actions-head">Ações</th></tr></thead><tbody>${shown.map(row=>`<tr>${columns.map(([field])=>`<td>${fieldDisplay(resource,row,field)}</td>`).join('')}<td><div class="row-actions">${resource==='policies'?`<button class="button button-small button-secondary" data-versions="${esc(row.id)}">Versões</button>`:''}${resource==='products'?`<button class="button button-small button-secondary" data-duplicate="${esc(row.id)}">Duplicar</button>`:''}${resource==='orders'?`<button class="button button-small button-secondary" data-order-details="${esc(row.id)}">Detalhes</button>`:''}${resource==='customers'?`<button class="button button-small button-secondary" data-customer-orders="${esc(row.id)}">Compras</button>`:''}${cfg.create && resource!=='orders' && resource!=='reviews' ? `<button class="button button-small button-secondary" data-edit="${esc(row.id)}">Editar</button>` : cfg.fields.length ? `<button class="button button-small button-secondary" data-edit="${esc(row.id)}">Atualizar</button>`:''}${!cfg.noDelete && resource!=='orders'?`<button class="button button-small button-danger" data-delete="${esc(row.id)}" title="Mover para a lixeira">Excluir</button>`:''}</div></td></tr>`).join('')}</tbody></table>`;
+  container.innerHTML = `<table><thead><tr>${columns.map(c=>`<th>${esc(c[1])}</th>`).join('')}<th class="table-actions-head">Ações</th></tr></thead><tbody>${rows.map(row=>`<tr>${columns.map(([field])=>`<td>${fieldDisplay(resource,row,field)}</td>`).join('')}<td><div class="row-actions">${resource==='policies'?`<button class="button button-small button-secondary" data-versions="${esc(row.id)}">Versões</button>`:''}${resource==='products'?`<button class="button button-small button-secondary" data-duplicate="${esc(row.id)}">Duplicar</button>`:''}${resource==='orders'?`<button class="button button-small button-secondary" data-order-details="${esc(row.id)}">Detalhes</button>`:''}${resource==='customers'?`<button class="button button-small button-secondary" data-customer-orders="${esc(row.id)}">Compras</button>`:''}${cfg.create && resource!=='orders' && resource!=='reviews' ? `<button class="button button-small button-secondary" data-edit="${esc(row.id)}">Editar</button>` : cfg.fields.length ? `<button class="button button-small button-secondary" data-edit="${esc(row.id)}">Atualizar</button>`:''}${!cfg.noDelete && resource!=='orders'?`<button class="button button-small button-danger" data-delete="${esc(row.id)}" title="Mover para a lixeira">Excluir</button>`:''}</div></td></tr>`).join('')}</tbody></table>`;
 }
 function formatInputValue(type, value) {
   if (value == null) return '';
@@ -231,18 +272,18 @@ async function saveResource(form) {
   await api(route,{method:id?'PUT':'POST',body:JSON.stringify(payload)});
   $('#modal-root').innerHTML = '';
   toast(id ? 'Alterações salvas.' : 'Registro criado.');
-  await renderResource(resource,$('#table-search')?.value||'');
+  await renderResource(resource,true);
 }
 async function deleteResource(resource,id) {
   if (!confirm('Mover este registro para a lixeira? Ele poderá ser restaurado depois.')) return;
-  try { await api(`/api/admin/${resource}/${encodeURIComponent(id)}`,{method:'DELETE'}); toast('Registro movido para a lixeira.'); await renderResource(resource,$('#table-search')?.value||''); }
+  try { await api(`/api/admin/${resource}/${encodeURIComponent(id)}`,{method:'DELETE'}); toast('Registro movido para a lixeira.'); await renderResource(resource,true); }
   catch (error) { toast(error.message,'error'); }
 }
 async function duplicateProduct(id) {
   const row=currentRows.find(item=>item.id===id);if(!row)return;
   const copy={};for(const [key] of configs.products.fields)if(Object.hasOwn(row,key))copy[key]=row[key];
   copy.title=`${row.title} (cópia)`;copy.slug=`${row.slug}-copia-${Math.random().toString(36).slice(2,7)}`;copy.featured=false;copy.active=false;
-  try{await api('/api/admin/products',{method:'POST',body:JSON.stringify(copy)});toast('Produto duplicado como rascunho inativo.');await renderResource('products');}catch(error){toast(error.message,'error');}
+  try{await api('/api/admin/products',{method:'POST',body:JSON.stringify(copy)});toast('Produto duplicado como rascunho inativo.');await renderResource('products',true);}catch(error){toast(error.message,'error');}
 }
 async function uploadFile(input) {
   const files = [...(input.files || [])];
@@ -445,11 +486,12 @@ document.addEventListener('click',async event=>{
   const versions=event.target.closest('[data-versions]'); if(versions) { await showPolicyVersions(versions.dataset.versions); return; }
   const orderDetails=event.target.closest('[data-order-details]'); if(orderDetails) { await showOrderDetails(orderDetails.dataset.orderDetails); return; }
   const customerOrders=event.target.closest('[data-customer-orders]'); if(customerOrders) { await showCustomerOrders(customerOrders.dataset.customerOrders); return; }
+  const pageButton=event.target.closest('[data-list-page]'); if(pageButton&&!pageButton.disabled) { listState.page=Number(pageButton.dataset.listPage); await reloadList(); $('#table-container')?.scrollIntoView({block:'nearest'}); return; }
   const reload=event.target.closest('[data-reload-dashboard]'); if(reload) { await renderDashboard(); return; }
   if(event.target.closest('#logout-button')) return;
 });
 document.addEventListener('input',event=>{
-  if(event.target.id==='table-search') drawTable(activeResource,currentRows,event.target.value);
+  if(event.target.id==='table-search') { const value=event.target.value.trim(); clearTimeout(searchTimer); searchTimer=setTimeout(()=>{ if(value===listState.q)return; listState.q=value; listState.page=1; reloadList(); },300); }
   if(event.target.matches('[data-field="slug"]'))event.target.dataset.manual='true';
   if(event.target.matches('[data-field="title"],[data-field="name"]')){
     const form=event.target.closest('#resource-form');const slug=form?.querySelector('[data-field="slug"]');
@@ -457,6 +499,7 @@ document.addEventListener('input',event=>{
   }
 });
 document.addEventListener('change',async event=>{
+  if(event.target.matches('[data-list-filter]')) { listState.filters[event.target.dataset.listFilter]=event.target.value; listState.page=1; await reloadList(); return; }
   if(event.target.matches('[data-upload-for]')) await uploadFile(event.target);
   if(event.target.matches('[data-upload-setting]')) await uploadSetting(event.target);
   if(event.target.matches('[data-option-type]'))event.target.closest('.option-row').querySelector('.option-choices')?.classList.toggle('hidden',event.target.value!=='select');

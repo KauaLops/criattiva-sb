@@ -4,7 +4,7 @@ from psycopg.types.json import Jsonb
 
 
 class OrderRepository:
-    """Consultas usadas na criação de pedidos. Deve ser usado dentro de uma transação."""
+    """Consultas de pedidos (loja e painel). As escritas devem rodar dentro de uma transação."""
 
     def __init__(self, connection):
         self.connection = connection
@@ -38,3 +38,28 @@ class OrderRepository:
             "INSERT INTO order_events(order_id,actor_email,old_status,new_status,note) VALUES(%s,%s,%s,%s,%s)",
             (order_id, actor, old_status, new_status, note),
         )
+
+    def insert_admin_event(self, order_id, admin: dict, old_status, new_status: str, note: str) -> None:
+        self.connection.execute(
+            "INSERT INTO order_events(order_id,admin_id,actor_email,old_status,new_status,note) VALUES(%s,%s,%s,%s,%s,%s)",
+            (order_id, admin["id"], admin["email"], old_status, new_status, note),
+        )
+
+    def return_stock(self, items: list) -> None:
+        """Devolve ao estoque os itens de um pedido cancelado. Itens sob encomenda não têm estoque."""
+        for item in items or []:
+            quantity = int(item.get("quantity", 0))
+            if not item.get("product_id") or quantity <= 0:
+                continue
+            product_id = uuid.UUID(str(item["product_id"]))
+            if item.get("made_to_order") is False:
+                self.connection.execute("UPDATE products SET stock=stock+%s,updated_at=now() WHERE id=%s", (quantity, product_id))
+            elif "made_to_order" not in item:
+                # Pedidos antigos não guardavam made_to_order: consulta o cadastro atual do produto.
+                self.connection.execute("UPDATE products SET stock=stock+%s,updated_at=now() WHERE id=%s AND made_to_order=false", (quantity, product_id))
+
+    def history(self, order_id) -> list[dict]:
+        return self.connection.execute(
+            "SELECT actor_email,old_status,new_status,note,created_at FROM order_events WHERE order_id=%s ORDER BY created_at DESC",
+            (order_id,),
+        ).fetchall()
