@@ -4,6 +4,7 @@ import uuid
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from ...db import pool
+from ...core.constants import EMAIL_RE
 from ...core.customer_dependencies import customer_write_auth
 from ...repositories.settings import SettingsRepository
 from ...schemas.orders import CheckoutRequest
@@ -22,7 +23,7 @@ def create_quote(request: Request, body: dict = Body(...)):
     email = str(body.get("email") or "").strip().lower()
     phone = str(body.get("phone") or "").strip()
     details = str(body.get("details") or "").strip()
-    if not name or len(name) > 160 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or len(email) > 254 or len(phone) > 40 or len(details) < 8 or len(details) > 5000:
+    if not name or len(name) > 160 or not EMAIL_RE.fullmatch(email) or len(email) > 254 or len(phone) > 40 or len(details) < 8 or len(details) > 5000:
         raise HTTPException(status_code=400, detail="Informe seu nome, e-mail e os detalhes da solicitação.")
     with pool.connection() as connection:
         row = connection.execute("INSERT INTO quote_requests(name,email,phone,details) VALUES(%s,%s,%s,%s) RETURNING id", (name[:160], email[:254], phone[:40], details)).fetchone()

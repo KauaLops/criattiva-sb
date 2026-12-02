@@ -14,13 +14,13 @@ def post_order(client, csrf, payload):
 @pytest.fixture
 def smtp(monkeypatch):
     """Simula o envio de e-mail e guarda os códigos enviados."""
-    from app.api.routes import customer_auth
+    from app.services import customer_email
 
     for key, value in {"SMTP_HOST": "smtp.teste", "SMTP_USER": "loja@teste", "SMTP_PASS": "x"}.items():
         monkeypatch.setenv(key, value)
     sent = {}
-    monkeypatch.setattr(customer_auth, "_send_verification_code", lambda email, name, code: sent.__setitem__(email, code))
-    monkeypatch.setattr(customer_auth, "_send_password_reset_code", lambda email, name, code: sent.__setitem__(email, code))
+    monkeypatch.setattr(customer_email, "send_verification_code", lambda email, name, code: sent.__setitem__(email, code))
+    monkeypatch.setattr(customer_email, "send_password_reset_code", lambda email, name, code: sent.__setitem__(email, code))
     return sent
 
 

@@ -1,5 +1,4 @@
 import os
-import re
 import secrets
 import smtplib
 from email.message import EmailMessage

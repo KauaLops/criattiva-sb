@@ -1,9 +1,7 @@
-import re
-
 from fastapi import APIRouter, Body, Depends, HTTPException
 from psycopg.types.json import Jsonb
 
-from ...core.constants import SETTINGS_KEYS
+from ...core.constants import EMAIL_RE, SETTINGS_KEYS
 from ...core.dependencies import auth_required, write_auth
 from ...db import pool
 from ...security import hash_password, require_capability
@@ -66,7 +64,7 @@ def create_admin(body: dict = Body(...), auth: dict = Depends(write_auth)):
     email = str(body.get("email") or "").strip().lower()
     password = str(body.get("password") or "")
     role = str(body.get("role") or "")
-    if not name or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or role not in {"conteudo", "vendas"}:
+    if not name or not EMAIL_RE.fullmatch(email) or role not in {"conteudo", "vendas"}:
         raise HTTPException(status_code=400, detail="Confira nome, e-mail e perfil.")
     try:
         password_hash = hash_password(password)

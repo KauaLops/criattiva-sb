@@ -1,5 +1,8 @@
+import re
 from typing import Any
 
+# Formato simples de e-mail usado em todo o sistema (cadastros, pedidos, orçamentos, equipe).
+EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 ROLE_LABELS = {"principal": "Administrador principal", "conteudo": "Administrador de conteúdo", "vendas": "Administrador de vendas"}
 RESOURCES: dict[str, dict[str, Any]] = {
     "products": {"table": "products", "capability": "products", "fields": ["title", "slug", "description", "category_id", "price", "compare_at_price", "stock", "made_to_order", "custom_options", "images", "featured", "active"], "json": ["custom_options", "images"], "numeric": ["price", "compare_at_price", "stock"], "integer": ["stock"], "defaults": {"stock": 0}, "nullable": ["category_id", "compare_at_price"], "boolean": ["made_to_order", "featured", "active"]},

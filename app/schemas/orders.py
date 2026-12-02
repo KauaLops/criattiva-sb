@@ -3,15 +3,14 @@
 A conversão é feita à mão (e não com modelos Pydantic no parâmetro da rota) para manter
 as mensagens e o status 400 que a loja já mostra ao cliente.
 """
-import re
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from ..core.constants import EMAIL_RE
 from ..core.errors import DomainError
 
-EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 MAX_CART_ITEMS = 30
 MAX_QUANTITY_PER_PRODUCT = 50
 ADDRESS_LIMITS = {"street": 160, "number": 30, "zip": 20, "neighborhood": 100, "city": 100, "state": 30, "complement": 120}

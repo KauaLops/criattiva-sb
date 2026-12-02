@@ -2,10 +2,8 @@ import json
 import uuid
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any
 
 from fastapi import HTTPException
-from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 

@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 
+from ..core.constants import EMAIL_RE
+
 ORDER_STATUS_TRANSITIONS = {
     "aguardando_pagamento": {"aguardando_pagamento", "recebido", "cancelado"},
     "recebido": {"recebido", "em_producao", "cancelado"},
@@ -162,7 +164,7 @@ def validate_customer_record(payload: dict, creating: bool = False) -> None:
         if not isinstance(email, str):
             raise HTTPException(status_code=400, detail="Informe um e-mail válido para o cliente.")
         email = email.strip().lower()
-        if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        if len(email) > 254 or not EMAIL_RE.fullmatch(email):
             raise HTTPException(status_code=400, detail="Informe um e-mail válido para o cliente.")
         payload["email"] = email
     if "phone" in payload and (not isinstance(payload["phone"], str) or len(payload["phone"]) > 40):
@@ -216,4 +218,4 @@ def _validate_image_address(value: Any, label: str) -> None:
         return
     parsed = urlsplit(value)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise HTTPException(status_code=400, detail=f"Informe um endereço direto de imagem HTTP/HTTPS ou envie um arquivo.")
+        raise HTTPException(status_code=400, detail="Informe um endereço direto de imagem HTTP/HTTPS ou envie um arquivo.")
