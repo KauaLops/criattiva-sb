@@ -14,7 +14,7 @@ from ...core.customer_dependencies import customer_write_auth
 from ...services.rate_limit import rate_check
 from ...services.resources import as_uuid
 from ...services.business_rules import validate_checkout_customer
-from ...services.pix import DEFAULT_PIX_CITY, DEFAULT_PIX_RECEIVER_NAME, PIX_RECEIVING_KEY, build_pix_payload, pix_qr_data_url
+from ...services.pix import build_pix_payload, is_pix_method, pix_qr_data_url, pix_receiver, without_pix
 from ...services.shipping import ShippingCalculationError, available_shipping_methods, calculate_shipping
 
 router = APIRouter()
@@ -170,9 +170,13 @@ def create_order(request: Request, body: dict = Body(...), auth: dict = Depends(
                 valid_payments = ["Pix", "Cartão", "Dinheiro"]
             elif not valid_payments:
                 valid_payments = ["Pix", "Cartão", "Dinheiro"]
+            receiver = pix_receiver(payment_config)
+            if receiver is None:
+                # Sem chave, nome e cidade válidos no painel, o Pix não é oferecido.
+                valid_payments = without_pix(valid_payments, ["Cartão", "Dinheiro"])
             if payment not in valid_payments or shipping not in valid_shipping:
                 raise HTTPException(status_code=400, detail="A forma de pagamento ou entrega selecionada não está disponível.")
-            is_pix = normalize_method(payment).startswith("pix")
+            is_pix = is_pix_method(payment)
             product_rows = connection.execute(
                 "SELECT id,title,slug,price,stock,made_to_order,active,custom_options FROM products WHERE id=ANY(%s::uuid[]) AND deleted_at IS NULL FOR UPDATE",
                 ([uuid.UUID(product_id) for product_id in quantities],),
@@ -229,11 +233,8 @@ def create_order(request: Request, body: dict = Body(...), auth: dict = Depends(
                 "shipping_distance_km": float(shipping_quote["distance_km"]) if shipping_quote["distance_km"] is not None else None,
             }
             if is_pix:
-                pix_key = str(payment_config.get("pixKey") or PIX_RECEIVING_KEY) if isinstance(payment_config, dict) else PIX_RECEIVING_KEY
-                receiver_name = str(payment_config.get("pixReceiverName") or DEFAULT_PIX_RECEIVER_NAME) if isinstance(payment_config, dict) else DEFAULT_PIX_RECEIVER_NAME
-                pix_city = str(payment_config.get("pixCity") or DEFAULT_PIX_CITY) if isinstance(payment_config, dict) else DEFAULT_PIX_CITY
-                pix_payload = build_pix_payload(pix_key, receiver_name, pix_city, total, order_number)
-                pix_details = {"qr_code": pix_qr_data_url(pix_payload), "payload": pix_payload, "pix_key": pix_key}
+                pix_payload = build_pix_payload(receiver["key"], receiver["name"], receiver["city"], total, order_number)
+                pix_details = {"qr_code": pix_qr_data_url(pix_payload), "payload": pix_payload, "pix_key": receiver["key"]}
             order = connection.execute(
                 """INSERT INTO orders(order_number,customer_id,customer_name,customer_email,total,items,delivery,status,payment_method)
                    VALUES(%s,%s,%s,%s,%s,%s,%s,'recebido',%s) RETURNING id,order_number,total,status,payment_status""",
@@ -273,6 +274,13 @@ def public_home():
         categories = connection.execute("SELECT id,name,slug FROM categories WHERE active=true AND deleted_at IS NULL ORDER BY sort_order,name").fetchall()
         pages = connection.execute("SELECT title,slug FROM pages WHERE status='published' AND deleted_at IS NULL ORDER BY title").fetchall()
     config = {item["setting_key"]: item["value"] for item in settings}
+    payments = config.get("payments")
+    config["pixEnabled"] = pix_receiver(payments) is not None
+    if isinstance(payments, dict) and not config["pixEnabled"]:
+        methods = payments.get("methods") if isinstance(payments.get("methods"), list) else []
+        if len(methods) == 1 and str(methods[0]).strip().casefold() == "a combinar":
+            methods = ["Pix", "Cartão", "Dinheiro"]  # o checkout trata "A combinar" como as três opções padrão
+        config["payments"] = {**payments, "methods": without_pix(methods, ["Cartão", "Dinheiro"])}
     if isinstance(config.get("shipping"), dict):
         config["shipping"] = {**config["shipping"], "methods": available_shipping_methods(config["shipping"])}
     return {"settings": config, "products": products, "news": news, "banners": banners, "reviews": reviews, "categories": categories, "pages": pages}
