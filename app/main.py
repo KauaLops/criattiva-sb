@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.errors import ForeignKeyViolation, IntegrityError, UniqueViolation
 
+from .core.errors import DomainError
 from .core.config import IS_PRODUCTION, LOG, PUBLIC_DIR, UPLOAD_DIR
 from .db import pool
 from .api.routes import admin, auth, customer_auth, health, resources, storefront, web
@@ -44,6 +45,11 @@ async def security_headers(request: Request, call_next):
 async def http_exception_handler(_request: Request, exc: HTTPException):
     detail = exc.detail if isinstance(exc.detail, str) else "Não foi possível concluir a solicitação."
     return JSONResponse(status_code=exc.status_code, content={"error": detail}, headers=exc.headers)
+
+
+@app.exception_handler(DomainError)
+async def domain_exception_handler(_request: Request, exc: DomainError):
+    return JSONResponse(status_code=exc.status_code, content={"error": exc.message})
 
 
 @app.exception_handler(RequestValidationError)

@@ -7,11 +7,11 @@ from functools import lru_cache
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from ..core.errors import DomainError
 
-class ShippingCalculationError(ValueError):
-    def __init__(self, message: str, status_code: int = 400):
-        super().__init__(message)
-        self.status_code = status_code
+
+class ShippingCalculationError(DomainError, ValueError):
+    """Erro de frete com mensagem para o cliente; vira resposta HTTP pelo tratador global de DomainError."""
 
 
 DEFAULT_ORIGIN_ZIP = "58580000"

@@ -64,7 +64,8 @@ Esses endereços podem ser usados em verificações de disponibilidade durante a
 - `app/api/routes/web.py` serve as páginas HTML.
 - `public/` guarda o front-end: `html/` com as páginas, `css/` com os estilos, `js/` com os scripts e `assets/` com as imagens. As páginas são servidas por `web.py` em `/`, `/admin`, `/novidades` e `/pagina/{slug}`; os arquivos ficam em `/css/...`, `/js/...` e `/assets/...`.
 - `app/core/` guarda configurações, constantes e dependências compartilhadas.
-- `app/services/` reúne auditoria, limite de tentativas, autenticação administrativa e normalização de registros.
+- `app/services/` reúne as regras de negócio (por exemplo `checkout.py`, que cria pedidos), auditoria, limite de tentativas, autenticação administrativa e normalização de registros. Os serviços não dependem do FastAPI: erros de regra são `DomainError` (`app/core/errors.py`), convertidos em resposta HTTP pelo tratador global em `main.py`.
+- `app/repositories/` concentra o SQL de cada área (pedidos e configurações), e `app/schemas/` guarda os DTOs que validam o JSON recebido (como `CheckoutRequest`). As rotas em `app/api/routes/` só recebem a requisição, chamam o serviço e devolvem a resposta. As demais áreas serão migradas para esse padrão aos poucos.
 - `app/db.py` configura o pool de conexões; `app/security.py` trata permissões, senhas e sessões.
 - As validações comerciais estão centralizadas em `app/services/business_rules.py` e documentadas em [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md).
 

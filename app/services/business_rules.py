@@ -152,24 +152,6 @@ def validate_setting(key: str, value: dict) -> None:
             _validate_image_address(value.get(field), field)
 
 
-def validate_checkout_customer(name: str, email: str, phone: str, address: dict) -> None:
-    if not name or len(name) > 160:
-        raise HTTPException(status_code=400, detail="Informe um nome de até 160 caracteres.")
-    if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        raise HTTPException(status_code=400, detail="Informe um e-mail válido.")
-    if not phone or len(phone) > 40:
-        raise HTTPException(status_code=400, detail="Informe um telefone de até 40 caracteres.")
-    if not isinstance(address, dict):
-        raise HTTPException(status_code=400, detail="Endereço inválido.")
-    if not str(address.get("street") or "").strip() or not str(address.get("city") or "").strip():
-        raise HTTPException(status_code=400, detail="Informe a rua e a cidade para a entrega.")
-    limits = {"street": 160, "number": 30, "zip": 20, "neighborhood": 100, "city": 100, "state": 30, "complement": 120}
-    for field, maximum in limits.items():
-        item = address.get(field, "")
-        if not isinstance(item, str) or len(item) > maximum:
-            raise HTTPException(status_code=400, detail="Confira os campos do endereço.")
-
-
 def validate_customer_record(payload: dict, creating: bool = False) -> None:
     if creating and ("name" not in payload or "email" not in payload):
         raise HTTPException(status_code=400, detail="Informe o nome e o e-mail do cliente.")
