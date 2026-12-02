@@ -132,7 +132,11 @@ def register_customer(request: Request, body: dict = Body(...)):
             ).fetchone()
             if customer:
                 customer_id = customer["id"]
-                connection.execute("UPDATE customers SET name=%s,updated_at=now() WHERE id=%s", (name, customer_id))
+                # O e-mail ainda não foi confirmado: não troque o nome de um cliente que já existe.
+                connection.execute(
+                    "UPDATE customers SET name=%s,updated_at=now() WHERE id=%s AND COALESCE(trim(name),'')=''",
+                    (name, customer_id),
+                )
             else:
                 customer_id = connection.execute(
                     "INSERT INTO customers(name,email) VALUES(%s,%s) RETURNING id", (name, email)

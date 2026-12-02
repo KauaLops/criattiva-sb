@@ -16,3 +16,16 @@ RESOURCES: dict[str, dict[str, Any]] = {
 SETTINGS_KEYS = {"company", "branding", "home", "footer", "maintenance", "seo", "header_menu", "payments", "shipping", "automessages"}
 IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 RATE_WINDOWS = {"login": (8, 15 * 60), "recovery": (4, 60 * 60), "customer_login": (8, 15 * 60), "customer_register": (5, 60 * 60), "customer_verify": (10, 15 * 60), "customer_google": (10, 15 * 60), "customer_recovery": (4, 60 * 60), "customer_password_reset": (10, 15 * 60), "quote": (5, 60 * 60), "review": (5, 60 * 60), "shipping_quote": (30, 60), "order": (10, 60 * 60)}
+
+
+def image_matches_type(content: bytes, content_type: str) -> bool:
+    """Confere a assinatura do arquivo, sem confiar só no tipo informado pelo navegador."""
+    if content_type == "image/jpeg":
+        return content.startswith(b"\xff\xd8\xff")
+    if content_type == "image/png":
+        return content.startswith(b"\x89PNG\r\n\x1a\n")
+    if content_type == "image/gif":
+        return content.startswith((b"GIF87a", b"GIF89a"))
+    if content_type == "image/webp":
+        return len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    return False

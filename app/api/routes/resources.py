@@ -5,7 +5,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ...core.config import UPLOAD_DIR
-from ...core.constants import IMAGE_TYPES
+from ...core.constants import IMAGE_TYPES, image_matches_type
 from ...core.dependencies import auth_required, write_auth
 from ...db import pool
 from ...security import require_capability
@@ -40,6 +40,8 @@ async def upload_media(request: Request, image: UploadFile = File(...), auth: di
     content = await image.read(8 * 1024 * 1024 + 1)
     if len(content) > 8 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="A imagem deve ter até 8 MB.")
+    if not image_matches_type(content, image.content_type or ""):
+        raise HTTPException(status_code=400, detail="O arquivo enviado não é uma imagem válida do tipo informado.")
     filename = f"{uuid.uuid4()}{extension}"
     (UPLOAD_DIR / filename).write_bytes(content)
     audit(admin, "upload", "media", filename, {"size": len(content), "mimetype": image.content_type})
