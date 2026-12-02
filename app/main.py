@@ -1,3 +1,5 @@
+import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -6,10 +8,17 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.errors import ForeignKeyViolation, IntegrityError, UniqueViolation
 
+from .core.compression import SelectiveGZipMiddleware
 from .core.errors import DomainError
+from .core.logging import configure_logging, current_request_id, new_request_id, request_id_var
 from .core.config import API_DOCS, API_V1_PREFIX, IS_PRODUCTION, LEGACY_API_PREFIX, LOG, PUBLIC_DIR, UPLOAD_DIR
 from .db import pool
 from .api.routes import admin, auth, customer_auth, health, resources, storefront, web
+
+configure_logging(IS_PRODUCTION)
+HTTP_LOG = LOG.getChild("http")
+# Arquivos estáticos não entram no log de requisições, para não esconder o que importa.
+STATIC_PREFIXES = ("/css/", "/js/", "/assets/", "/uploads/", "/favicon")
 
 
 @asynccontextmanager
@@ -40,6 +49,8 @@ app = FastAPI(
     openapi_url=f"{API_V1_PREFIX}/openapi.json" if API_DOCS else None,
     lifespan=lifespan,
 )
+# Fica por dentro dos outros middlewares: assim vê a resposta inteira e respeita o tamanho mínimo.
+app.add_middleware(SelectiveGZipMiddleware, minimum_size=1000)
 
 
 @app.middleware("http")
@@ -67,6 +78,37 @@ async def security_headers(request: Request, call_next):
     if IS_PRODUCTION:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """Dá um identificador a cada requisição, devolve em X-Request-ID e registra uma linha de log ao final."""
+    request_id = new_request_id(request.headers.get("x-request-id"))
+    request_id_var.set(request_id)
+    started = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        if not request.url.path.startswith(STATIC_PREFIXES):
+            HTTP_LOG.log(
+                logging.ERROR if status >= 500 else logging.INFO,
+                "%s %s %s",
+                request.method,
+                request.url.path,
+                status,
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": status,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                    "client_ip": request.client.host if request.client else None,
+                },
+            )
+
 
 
 @app.exception_handler(HTTPException)
@@ -98,7 +140,9 @@ async def integrity_exception_handler(_request: Request, exc: IntegrityError):
 async def unexpected_exception_handler(_request: Request, exc: Exception):
     LOG.exception("Erro não tratado na API", exc_info=exc)
     message = "Ocorreu um erro interno." if IS_PRODUCTION else str(exc)
-    return JSONResponse(status_code=500, content={"error": message})
+    request_id = current_request_id()
+    # O código permite achar o erro nos logs quando o cliente ou a equipe relatar o problema.
+    return JSONResponse(status_code=500, content={"error": message, "requestId": request_id}, headers={"X-Request-ID": request_id})
 
 
 API_ROUTERS = (auth, customer_auth, admin, resources, storefront, health)

@@ -54,6 +54,14 @@ Abra `http://localhost:3000` para a loja e `http://localhost:3000/admin` para o 
 
 Esses endereços podem ser usados em verificações de disponibilidade durante a demonstração ou na hospedagem. Eles informam apenas o estado geral e não exibem credenciais nem detalhes da conexão.
 
+## Logs e compressão
+
+- Cada requisição recebe um identificador, devolvido no cabeçalho `X-Request-ID`. Se um proxy já enviar esse cabeçalho com um valor seguro, ele é reaproveitado. Erros internos (HTTP 500) também devolvem o identificador em `requestId`, para achar o problema nos logs.
+- A API registra uma linha por requisição, com método, rota, status, tempo em milissegundos e IP. Arquivos estáticos ficam de fora. Dados do corpo, senhas e tokens nunca são registrados.
+- `LOG_FORMAT=json` grava uma linha JSON por evento e é o padrão em produção. `LOG_FORMAT=text` é mais fácil de ler no computador e é o padrão fora de produção. `LOG_LEVEL` define o nível mínimo (padrão `INFO`).
+- Em produção, inicie o Uvicorn com `--no-access-log`, porque a própria API já registra cada requisição em JSON.
+- Páginas, estilos, scripts e respostas da API com mais de 1 KB são enviados comprimidos com gzip quando o navegador aceita. As respostas de login e de dados da sessão, que levam o token CSRF, nunca são comprimidas. Isso evita ataques do tipo BREACH.
+
 ## Versões da API e documentação das rotas
 
 - A API atual fica em `/api/v1/...`, e o site e o painel já usam esse prefixo.
