@@ -84,6 +84,8 @@ Com `page`, a resposta é `{"items": [...], "total": 45, "page": 1, "per_page": 
 
 ## Organização do backend
 
+A visão geral das camadas, do caminho de uma requisição, dos dados e da segurança está em [Arquitetura](docs/ARQUITETURA.md).
+
 - `app/main.py` configura o FastAPI, ciclo de vida do banco, cabeçalhos, tratamento de erros e arquivos estáticos.
 - `app/api/routes/auth.py` concentra login, sessões e redefinição de senha.
 - `app/api/routes/admin.py` reúne dashboard, equipe administrativa, configurações, clientes e pedidos.
@@ -122,6 +124,18 @@ Para atualizar um banco existente com as correções de slug das novidades, as o
 A loja envia pedidos para a API. O servidor confere preço, estoque e opções de personalização antes de gravar o pedido e atualizar o estoque. As formas de pagamento e entrega podem ser configuradas no painel. Em **Configurações → Modalidades de entrega**, confira o CEP de origem da loja (Serra Branca: 58580-000) e mantenha as opções **Entrega a domicílio** e **Busca na Loja**. A busca na loja não tem frete; a entrega na mesma cidade custa R$ 2,00 por pedido. Para outras cidades, o sistema estima a distância entre os CEPs: até 40 km estimados, o frete é R$ 8,00; acima disso, acrescenta R$ 0,50 por km excedente. A distância é aproximada e depende da localização disponível para cada CEP.
 
 Para oferecer Pix, acesse **Configurações → Formas de pagamento** e informe a chave Pix da loja, o nome do recebedor e a cidade da conta. Depois que o cliente enviar o pedido, a loja gera um QR Code e um código Pix copia e cola com o valor exato, incluindo o frete. O pedido aparece no painel como recebido e com pagamento pendente; a equipe confirma o pagamento manualmente no painel. Sem os três dados (chave, nome do recebedor e cidade) preenchidos e válidos, a opção Pix não aparece na loja e é recusada no checkout.
+
+## Implantação com Docker
+
+O `Dockerfile` da raiz gera a imagem de produção: um único processo Uvicorn, com usuário sem privilégios, `APP_ENV=production` e verificação de saúde em `/api/v1/health`. Para construir e rodar:
+
+```bash
+docker build -t criattiva-sb:$(git rev-parse --short HEAD) .
+docker run --rm --env-file .env.producao criattiva-sb:TAG python scripts/migrate.py
+docker run -d --name criattiva --env-file .env.producao -p 127.0.0.1:3000:3000 -v criattiva-uploads:/app/uploads criattiva-sb:TAG
+```
+
+O [guia de implantação](docs/DEPLOY.md) explica as variáveis de produção, o HTTPS, a atualização de versão, o rollback e o backup do banco e das imagens.
 
 ## Hospedagem atrás de proxy
 
