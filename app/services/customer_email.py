@@ -31,7 +31,8 @@ def smtp_settings() -> SmtpSettings:
         port = int(os.getenv("SMTP_PORT", "587"))
     except ValueError as exc:
         raise DomainError("A configuração do e-mail está inválida.", 503) from exc
-    return SmtpSettings(host, port, os.getenv("SMTP_SECURE", "false").lower() == "true", user, password, os.getenv("SMTP_FROM", user))
+    # SMTP_FROM vazio no .env usa o próprio SMTP_USER como remetente.
+    return SmtpSettings(host, port, os.getenv("SMTP_SECURE", "false").lower() == "true", user, password, os.getenv("SMTP_FROM", "").strip() or user)
 
 
 def send_verification_code(email: str, name: str, code: str) -> None:

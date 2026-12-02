@@ -160,3 +160,15 @@ def test_sair_apaga_a_sessao(client, make_customer, db):
     csrf = make_customer(email="ivo@exemplo.com")
     assert client.post("/api/store/auth/logout", headers={"x-csrf-token": csrf}).status_code == 200
     assert db.execute("SELECT count(*)::int AS n FROM customer_sessions").fetchone()["n"] == 0
+
+
+def test_smtp_from_vazio_usa_o_usuario_do_smtp(monkeypatch):
+    from app.services.customer_email import smtp_settings
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.exemplo.test")
+    monkeypatch.setenv("SMTP_USER", "loja@exemplo.test")
+    monkeypatch.setenv("SMTP_PASS", "senha-de-app")
+    monkeypatch.setenv("SMTP_FROM", "")
+    assert smtp_settings().sender == "loja@exemplo.test"
+    monkeypatch.setenv("SMTP_FROM", "Criattiva <contato@exemplo.test>")
+    assert smtp_settings().sender == "Criattiva <contato@exemplo.test>"
