@@ -26,6 +26,10 @@ PAYMENT_STATUS_TRANSITIONS = {
 
 OPTION_TYPES = {"text", "textarea", "select"}
 MAX_PRODUCT_IMAGES = 12
+# Locais em que a loja mostra banners. Os apelidos em português evitam que um banner fique invisível
+# porque alguém digitou "início" em vez de "home" (aceitos em chamadas antigas da API).
+BANNER_PLACEMENTS = ("home", "products", "news")
+BANNER_PLACEMENT_ALIASES = {"inicio": "home", "pagina inicial": "home", "topo": "home", "produtos": "products", "novidades": "news"}
 MAX_CUSTOM_OPTIONS = 10
 
 
@@ -178,7 +182,17 @@ def validate_banner_payload(payload: dict, current: dict | None = None) -> None:
     end = _as_utc(payload.get("ends_at", (current or {}).get("ends_at")))
     if start is not None and end is not None and end <= start:
         raise HTTPException(status_code=400, detail="O fim da campanha precisa ser posterior ao início.")
+    if "placement" in payload:
+        payload["placement"] = normalize_banner_placement(payload["placement"])
     _validate_image_address(payload.get("image_url"), "imagem")
+
+
+def normalize_banner_placement(value: Any) -> str:
+    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode().strip().lower()
+    placement = BANNER_PLACEMENT_ALIASES.get(text, text)
+    if placement not in BANNER_PLACEMENTS:
+        raise HTTPException(status_code=400, detail="Escolha onde o banner aparece: topo da página inicial, acima dos produtos ou acima das novidades.")
+    return placement
 
 
 def validate_content_image(payload: dict) -> None:
