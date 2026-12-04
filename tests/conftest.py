@@ -41,6 +41,8 @@ def fake_postal_codes(monkeypatch):
     from app.services import shipping
 
     monkeypatch.setattr(shipping, "lookup_postal_code", _locations)
+    # Sem internet nos testes: o centro da cidade (OpenStreetMap) não é consultado.
+    monkeypatch.setattr(shipping, "city_coordinates", lambda _city, _state: None)
 
 
 @pytest.fixture(autouse=True)

@@ -62,12 +62,12 @@ function cartTotal() {
     return sum + (product ? Number(product.price) * line.quantity : 0);
   }, 0);
 }
-function refreshCheckoutTotals() {
+function refreshCheckoutTotals(freightStatus = 'Informe o CEP') {
   const subtotal = $('#checkout-subtotal'),
     freight = $('#shipping-fee'),
     total = $('#checkout-total');
   if (subtotal) subtotal.textContent = money(cartTotal());
-  if (freight) freight.textContent = checkoutShippingTotal === null ? 'Informe o CEP' : money(checkoutShippingTotal);
+  if (freight) freight.textContent = checkoutShippingTotal === null ? freightStatus : money(checkoutShippingTotal);
   if (total) total.textContent = checkoutShippingTotal === null ? '—' : money(cartTotal() + checkoutShippingTotal);
   updatePaymentNote();
 }
@@ -79,6 +79,7 @@ function pickupShippingMethod(value) {
 }
 async function updateShippingQuote() {
   clearTimeout(shippingQuoteTimer);
+  shippingQuoteTimer = null;
   shippingQuoteController?.abort();
   const form = $('#checkout-form');
   if (!form) return;
@@ -93,7 +94,7 @@ async function updateShippingQuote() {
   if (zipInput) zipInput.required = !pickup;
   checkoutShippingTotal = null;
   checkoutShippingDistance = null;
-  refreshCheckoutTotals();
+  refreshCheckoutTotals(pickup || zip.length === 8 ? 'Calculando…' : 'Informe o CEP');
   if (retry) retry.hidden = true;
   if (button) {
     button.disabled = true;
@@ -107,7 +108,8 @@ async function updateShippingQuote() {
   if (status) status.textContent = 'Calculando frete…';
   const controller = new AbortController();
   shippingQuoteController = controller;
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  // Origem e destino podem exigir consultas de reserva e busca de coordenadas.
+  const timeout = setTimeout(() => controller.abort(), 24000);
   try {
     const response = await fetch('/api/v1/public/shipping-quote', {
       method: 'POST',
@@ -133,7 +135,7 @@ async function updateShippingQuote() {
           : `${data.message} Distância aproximada: ${Number(data.distance_km).toLocaleString('pt-BR')} km. Frete: ${money(checkoutShippingTotal)}.`;
     refreshCheckoutTotals();
     if (button) {
-      button.disabled = false;
+      button.disabled = checkoutPaymentBlocked();
       button.innerHTML = 'Confirmar pedido <span>→</span>';
     }
   } catch (error) {
@@ -148,19 +150,20 @@ async function updateShippingQuote() {
       button.disabled = true;
       button.innerHTML = 'Confirmar pedido <span>→</span>';
     }
-    refreshCheckoutTotals();
+    refreshCheckoutTotals('Indisponível');
   } finally {
     clearTimeout(timeout);
     if (shippingQuoteController === controller) shippingQuoteController = null;
   }
 }
-function scheduleShippingQuote() {
+function scheduleShippingQuote(event) {
   clearTimeout(shippingQuoteTimer);
   shippingQuoteController?.abort();
   shippingQuoteRequest++;
   checkoutShippingTotal = null;
   checkoutShippingDistance = null;
-  refreshCheckoutTotals();
+  const complete = event.target.value.replace(/\D/g, '').length === 8;
+  refreshCheckoutTotals(complete ? 'Calculando…' : 'Informe o CEP');
   const form = $('#checkout-form'),
     button = $('button[type="submit"]', form),
     status = $('#shipping-status'),
@@ -169,7 +172,7 @@ function scheduleShippingQuote() {
     button.disabled = true;
     button.textContent = 'Calculando frete…';
   }
-  if (status) status.textContent = 'Aguardando o CEP completo para calcular o frete…';
+  if (status) status.textContent = complete ? 'Calculando frete…' : 'Aguardando o CEP completo para calcular o frete…';
   if (retry) retry.hidden = true;
   shippingQuoteTimer = setTimeout(updateShippingQuote, 450);
 }

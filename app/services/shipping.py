@@ -1,10 +1,13 @@
+import http.client
 import json
+import logging
 import math
 import re
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 from functools import lru_cache
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from ..core.errors import DomainError
@@ -14,7 +17,9 @@ class ShippingCalculationError(DomainError, ValueError):
     """Erro de frete com mensagem para o cliente; vira resposta HTTP pelo tratador global de DomainError."""
 
 
-DEFAULT_ORIGIN_ZIP = "58580000"
+SERRA_BRANCA_ZIP = "58580000"
+DEFAULT_ORIGIN_ZIP = SERRA_BRANCA_ZIP
+LOG = logging.getLogger("criattiva.shipping")
 
 
 def is_pickup_method(method: object) -> bool:
@@ -47,40 +52,109 @@ def normalize_postal_code(value: object) -> str:
     return postal_code
 
 
-@lru_cache(maxsize=512)
-def lookup_postal_code(postal_code: str) -> dict:
-    request = Request(
-        f"https://brasilapi.com.br/api/cep/v2/{postal_code}",
-        headers={"User-Agent": "Criattiva.sb/1.0 (shipping estimate)"},
-    )
+USER_AGENT = "Criattiva.sb/1.0 (calculo de frete)"
+UNAVAILABLE_MESSAGE = "Não foi possível consultar o CEP agora. Tente novamente em instantes."
+
+
+class _NotFound(Exception):
+    pass
+
+
+def _get_json(url: str, timeout: float = 2.5):
+    """GET em JSON. 400/404 viram _NotFound; falhas de rede e respostas estranhas, OSError."""
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
-        with urlopen(request, timeout=5) as response:
-            data = json.loads(response.read().decode("utf-8"))
+        with urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
         if error.code in (400, 404):
-            raise ShippingCalculationError("Não encontramos esse CEP. Confira o endereço e tente novamente.") from error
-        raise ShippingCalculationError("Não foi possível consultar o CEP agora. Tente novamente em instantes.", 503) from error
-    except (URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
-        raise ShippingCalculationError("Não foi possível consultar o CEP agora. Tente novamente em instantes.", 503) from error
+            raise _NotFound from error
+        raise OSError(f"HTTP {error.code}") from error
+    except (URLError, TimeoutError, http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise OSError(str(error) or error.__class__.__name__) from error
 
+
+def _point(latitude, longitude):
+    try:
+        point = (float(latitude), float(longitude))
+    except (TypeError, ValueError):
+        return None
+    return point if all(math.isfinite(value) for value in point) and point != (0.0, 0.0) else None
+
+
+def _from_brasilapi(postal_code: str) -> dict:
+    data = _get_json(f"https://brasilapi.com.br/api/cep/v2/{postal_code}")
     if not isinstance(data, dict):
-        raise ShippingCalculationError("A consulta do CEP retornou uma resposta inválida.", 503)
+        raise OSError("resposta inválida da BrasilAPI")
     location = data.get("location")
     coordinates = location.get("coordinates") if isinstance(location, dict) else None
     coordinates = coordinates if isinstance(coordinates, dict) else {}
-    try:
-        latitude = float(coordinates.get("latitude"))
-        longitude = float(coordinates.get("longitude"))
-        if not (math.isfinite(latitude) and math.isfinite(longitude)):
-            raise ValueError
-        point = (latitude, longitude)
-    except (TypeError, ValueError):
-        point = None
     return {
         "city": str(data.get("city") or "").strip(),
         "state": str(data.get("state") or "").strip().upper(),
-        "coordinates": point,
+        "coordinates": _point(coordinates.get("latitude"), coordinates.get("longitude")),
     }
+
+
+def _from_awesomeapi(postal_code: str) -> dict:
+    data = _get_json(f"https://cep.awesomeapi.com.br/json/{postal_code}")
+    if not isinstance(data, dict):
+        raise OSError("resposta inválida da AwesomeAPI")
+    return {
+        "city": str(data.get("city") or "").strip(),
+        "state": str(data.get("state") or "").strip().upper(),
+        "coordinates": _point(data.get("lat"), data.get("lng")),
+    }
+
+
+def _from_viacep(postal_code: str) -> dict:
+    # O ViaCEP conhece os CEPs gerais de cidade (como 58580-000) que a BrasilAPI às vezes não acha. Não traz coordenadas.
+    data = _get_json(f"https://viacep.com.br/ws/{postal_code}/json/")
+    if not isinstance(data, dict):
+        raise OSError("resposta inválida do ViaCEP")
+    if data.get("erro"):
+        raise _NotFound
+    return {"city": str(data.get("localidade") or "").strip(), "state": str(data.get("uf") or "").strip().upper(), "coordinates": None}
+
+
+@lru_cache(maxsize=512)
+def city_coordinates(city: str, state: str):
+    """Centro aproximado da cidade (OpenStreetMap), usado quando o CEP não traz a localização."""
+    query = urlencode({"city": city, "state": state, "country": "Brasil", "format": "json", "limit": 1})
+    try:
+        results = _get_json(f"https://nominatim.openstreetmap.org/search?{query}")
+    except (_NotFound, OSError):
+        return None
+    if isinstance(results, list) and results and isinstance(results[0], dict):
+        return _point(results[0].get("lat"), results[0].get("lon"))
+    return None
+
+
+@lru_cache(maxsize=512)
+def lookup_postal_code(postal_code: str) -> dict:
+    """Cidade, UF e coordenadas do CEP. Tenta BrasilAPI, AwesomeAPI e ViaCEP, nessa ordem, até uma responder.
+
+    A BrasilAPI devolve 404 tanto para CEP inexistente quanto quando os serviços dela estão fora do ar,
+    então um 404 dela sozinho não basta para dizer ao cliente que o CEP não existe.
+    """
+    not_found = 0
+    sources = (("BrasilAPI", _from_brasilapi), ("AwesomeAPI", _from_awesomeapi), ("ViaCEP", _from_viacep))
+    for name, source in sources:
+        try:
+            found = source(postal_code)
+        except _NotFound:
+            not_found += 1
+            LOG.warning("CEP %s não encontrado na %s", postal_code, name)
+            continue
+        except OSError as error:
+            LOG.warning("Falha ao consultar o CEP %s na %s: %s", postal_code, name, error)
+            continue
+        if found["city"] and found["state"]:
+            return found
+        LOG.warning("A %s não trouxe cidade e UF para o CEP %s", name, postal_code)
+    if not_found == len(sources):
+        raise ShippingCalculationError(f"Não encontramos o CEP {postal_code[:5]}-{postal_code[5:]}. Confira o endereço e tente novamente.")
+    raise ShippingCalculationError(UNAVAILABLE_MESSAGE, 503)
 
 
 def _normalize_place(value: str) -> str:
@@ -98,6 +172,16 @@ def _distance_km(origin: tuple[float, float], destination: tuple[float, float]) 
     return earth_radius_km * 2 * math.asin(math.sqrt(min(1, haversine)))
 
 
+def _local_delivery(city: str, state: str) -> dict:
+    return {
+        "fee": Decimal("2.00"),
+        "distance_km": None,
+        "city": city,
+        "state": state,
+        "message": "Entrega na mesma cidade.",
+    }
+
+
 def calculate_shipping(address: dict, shipping_config: dict, method: str) -> dict:
     if is_pickup_method(method):
         return {"fee": Decimal("0.00"), "distance_km": None, "city": "", "state": "", "message": "Busca na loja sem frete."}
@@ -105,7 +189,26 @@ def calculate_shipping(address: dict, shipping_config: dict, method: str) -> dic
     configured_origin = str((shipping_config or {}).get("originZip") or DEFAULT_ORIGIN_ZIP).strip()
     origin_zip = normalize_postal_code(configured_origin)
     destination_zip = normalize_postal_code((address or {}).get("zip"))
-    origin = lookup_postal_code(origin_zip)
+    # O CEP geral da loja já identifica o município, mesmo sem acesso aos provedores.
+    if destination_zip == origin_zip == SERRA_BRANCA_ZIP:
+        return _local_delivery("Serra Branca", "PB")
+    if destination_zip[:5] == origin_zip[:5]:
+        try:
+            place = lookup_postal_code(destination_zip)
+        except ShippingCalculationError as error:
+            if destination_zip != origin_zip and error.status_code != 503:
+                raise
+            # Só o prefixo não basta para substituir a cidade informada pelo cliente.
+            return _local_delivery("", "")
+        return _local_delivery(place["city"], place["state"])
+    try:
+        origin = lookup_postal_code(origin_zip)
+    except ShippingCalculationError as error:
+        if error.status_code == 503:
+            raise
+        raise ShippingCalculationError(
+            "O CEP de origem da loja não foi encontrado. Confira o campo “CEP de origem da loja” em Informações de entrega, no painel.", 503
+        ) from error
     destination = lookup_postal_code(destination_zip)
     if not origin["city"] or not origin["state"] or not destination["city"] or not destination["state"]:
         raise ShippingCalculationError("Não foi possível identificar a cidade de um dos CEPs. Confira os CEPs e tente novamente.")
@@ -115,18 +218,14 @@ def calculate_shipping(address: dict, shipping_config: dict, method: str) -> dic
         and origin["state"] == destination["state"]
     )
     if same_city:
-        return {
-            "fee": Decimal("2.00"),
-            "distance_km": None,
-            "city": destination["city"],
-            "state": destination["state"],
-            "message": "Entrega na mesma cidade.",
-        }
+        return _local_delivery(destination["city"], destination["state"])
 
-    if not origin["coordinates"] or not destination["coordinates"]:
+    origin_point = origin["coordinates"] or city_coordinates(origin["city"], origin["state"])
+    destination_point = destination["coordinates"] or city_coordinates(destination["city"], destination["state"])
+    if not origin_point or not destination_point:
         raise ShippingCalculationError("Não encontramos a localização de um dos CEPs para estimar a distância. Entre em contato para combinar a entrega.")
 
-    straight_line_km = _distance_km(origin["coordinates"], destination["coordinates"])
+    straight_line_km = _distance_km(origin_point, destination_point)
     estimated_road_km = straight_line_km * 1.25
     extra_km = max(Decimal("0.00"), Decimal(str(estimated_road_km)) - Decimal("40.00"))
     fee = Decimal("8.00") + extra_km * Decimal("0.50")
