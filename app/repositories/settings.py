@@ -1,3 +1,6 @@
+from ..models import StoreSetting
+
+
 class SettingsRepository:
     """Acesso às configurações da loja (tabela store_settings)."""
 
@@ -5,8 +8,8 @@ class SettingsRepository:
         self.connection = connection
 
     def get(self, key: str):
-        row = self.connection.execute("SELECT value FROM store_settings WHERE setting_key=%s", (key,)).fetchone()
-        return (row or {}).get("value")
+        setting = StoreSetting.from_row(self.connection.execute("SELECT setting_key,value FROM store_settings WHERE setting_key=%s", (key,)).fetchone())
+        return setting.value if setting else None
 
     def get_dict(self, key: str) -> dict:
         value = self.get(key)
@@ -14,4 +17,5 @@ class SettingsRepository:
 
     def all(self) -> dict:
         rows = self.connection.execute("SELECT setting_key,value FROM store_settings").fetchall()
-        return {row["setting_key"]: row["value"] for row in rows}
+        settings = [StoreSetting.from_row(row) for row in rows]
+        return {setting.setting_key: setting.value for setting in settings}
