@@ -46,6 +46,92 @@ def test_compra_completa_com_login(page, seed_product, seed_customer, e2e_db):
     assert e2e_db.execute("SELECT stock FROM products").fetchone()["stock"] == 2
 
 
+def test_cliente_avalia_a_loja_e_a_avaliacao_aparece_depois_de_aprovada(page, seed_customer, e2e_db):
+    email, password = seed_customer(name="Ana Cliente Souza")
+    page.goto("/")
+    section = page.locator("#avaliacoes")
+    section.get_by_text("Ainda não há avaliações publicadas.").wait_for()
+    section.locator("[data-review-open]").click()
+    page.wait_for_selector("#customer-auth-form")
+    page.fill("#customer-auth-form [name=email]", email)
+    page.fill("#customer-auth-form [name=password]", password)
+    page.click("#customer-auth-form button[type=submit]")
+    page.wait_for_selector("#review-form")
+    assert "Ana S." in page.text_content(".review-note")
+    page.click("label[for=nota-4]")
+    page.fill("#review-comment", "Atendimento muito carinhoso e entrega rápida.")
+    page.click("#review-form button[type=submit]")
+    page.wait_for_selector(".review-sent")
+    review = e2e_db.execute("SELECT rating,approved FROM reviews").fetchone()
+    assert review == {"rating": 4, "approved": False}
+
+    e2e_db.execute("UPDATE reviews SET approved=true")
+    page.reload()
+    card = page.locator("#avaliacoes .review-card")
+    card.wait_for()
+    assert "Atendimento muito carinhoso" in card.text_content()
+    assert "Ana S." in card.text_content()
+    assert page.locator("#avaliacoes .review-summary").text_content().startswith("4")
+
+
+# SDK falso do Mercado Pago: desenha um botão no lugar do formulário e entrega um token de teste ao onSubmit,
+# como o Card Payment Brick faz depois que o cliente digita o cartão.
+FAKE_MERCADOPAGO_SDK = """
+window.MercadoPago = function (publicKey) {
+  this.bricks = function () {
+    return { create: async function (name, containerId, settings) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = '<button type="button" id="fake-card-pay">Pagar (teste)</button>';
+      box.querySelector('button').addEventListener('click', function () {
+        settings.callbacks.onSubmit({ token: 'tok-teste-123456', payment_method_id: 'visa', issuer_id: '25', installments: 1,
+          payer: { email: 'ana@exemplo.com', identification: { type: 'CPF', number: '12345678909' } } }).catch(function () {});
+      });
+      settings.callbacks.onReady();
+      return { unmount: async function () { box.innerHTML = ''; } };
+    } };
+  };
+};
+"""
+
+
+def test_compra_com_cartao_pelo_mercado_pago(page, seed_product, seed_customer, e2e_db, monkeypatch):
+    from app.core import config
+    from app.services import mercadopago
+
+    monkeypatch.setattr(config, "MERCADOPAGO_PUBLIC_KEY", "TEST-public-key")
+    monkeypatch.setattr(config, "MERCADOPAGO_ACCESS_TOKEN", "TEST-access-token")
+    charged = []
+    monkeypatch.setattr(mercadopago, "create_payment", lambda payload, key: charged.append(payload) or {
+        "id": 77, "status": "approved", "status_detail": "accredited", "transaction_amount": payload["transaction_amount"],
+        "installments": 1, "payment_method_id": "visa"})
+    page.route("https://sdk.mercadopago.com/js/v2", lambda route: route.fulfill(content_type="application/javascript", body=FAKE_MERCADOPAGO_SDK))
+
+    seed_product("Caneca Criativa", stock=3)
+    email, password = seed_customer()
+    page.goto("/")
+    page.locator("[data-add]").first.click()
+    page.locator("[data-checkout]").first.click()
+    page.wait_for_selector("#customer-auth-form")
+    page.fill("#customer-auth-form [name=email]", email)
+    page.fill("#customer-auth-form [name=password]", password)
+    page.click("#customer-auth-form button[type=submit]")
+    page.wait_for_selector("#checkout-form")
+    form = page.locator("#checkout-form")
+    for field, value in {"name": "Ana Cliente", "phone": "83999990000", "street": "Rua das Flores", "number": "10", "zip": "58580111", "city": "Serra Branca"}.items():
+        form.locator(f"[name={field}]").fill(value)
+    form.locator("[name=shippingMethod]").select_option("Busca na Loja")
+    form.locator("[name=paymentMethod]").select_option("Cartão")
+    assert "Mercado Pago" in page.text_content("#payment-note")
+    form.locator("button[type=submit]").click()
+    page.wait_for_selector("#fake-card-pay")
+    assert e2e_db.execute("SELECT status FROM orders").fetchone()["status"] == "aguardando_pagamento"
+    page.click("#fake-card-pay")
+    page.wait_for_selector(".checkout-success")
+    assert "Pedido pago" in page.text_content(".checkout-success")
+    assert e2e_db.execute("SELECT status,payment_status FROM orders").fetchone() == {"status": "recebido", "payment_status": "pago"}
+    assert charged and charged[0]["transaction_amount"] == 35.0
+
+
 def test_esc_fecha_a_janela_de_login(page):
     page.goto("/")
     page.click("#customer-account-trigger")

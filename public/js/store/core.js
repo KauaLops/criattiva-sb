@@ -23,6 +23,7 @@ let storeData = { products: [], categories: [], settings: {}, news: [], reviews:
   verificationEmail = '',
   googleClientId = '',
   checkoutPending = false,
+  reviewFormPending = false,
   accountView = 'profile',
   customerOrders = null,
   customerOrdersLoading = false,

@@ -98,8 +98,20 @@ function fieldDisplay(resource, row, field) {
     return `<span class="status-pill ${value ? 'good' : 'warning'}">${value ? 'Sim' : 'Não'}</span>`;
   if (field === 'status' || field === 'payment_status')
     return `<span class="status-pill ${statusClass(value)}">${esc(statusLabel(value))}</span>`;
+  if (resource === 'banners' && field === 'placement')
+    return `<strong>${esc(BANNER_PLACEMENTS.find(([key]) => key === value)?.[1] || value || '—')}</strong>`;
   if (field === 'rating')
     return `<span style="color:#d69237">${'★'.repeat(Number(value) || 0)}${'☆'.repeat(5 - (Number(value) || 0))}</span>`;
+  if (resource === 'reviews' && field === 'photos') {
+    const photos = (Array.isArray(value) ? value : []).map((url) => safeImage(url)).filter(Boolean);
+    return photos.length
+      ? `<span class="review-photo-thumbs">${photos.map((url, index) => `<a href="${esc(url)}" target="_blank" rel="noopener" title="Abrir foto ${index + 1} em outra aba"><img src="${esc(url)}" alt="Foto ${index + 1} enviada pelo cliente" loading="lazy"></a>`).join('')}</span>`
+      : '—';
+  }
+  if (resource === 'reviews' && field === 'tags')
+    return Array.isArray(value) && value.length
+      ? `<span class="review-tag-list">${value.map((tag) => `<span>${esc(tag)}</span>`).join('')}</span>`
+      : '—';
   if (field === 'stock' && Number(value) === 0) return '<span class="status-pill bad">Sem estoque</span>';
   if (field === 'comment' || field === 'description' || field === 'email')
     return `<span title="${esc(value)}">${esc(String(value || '—').slice(0, 64))}${String(value || '').length > 64 ? '…' : ''}</span>`;
@@ -111,7 +123,7 @@ function statusLabel(value) {
       draft: 'Rascunho',
       scheduled: 'Agendada',
       published: 'Publicada',
-      aguardando_pagamento: 'Aguardando Pix',
+      aguardando_pagamento: 'Aguardando pagamento',
       recebido: 'Recebido',
       em_producao: 'Em produção',
       enviado: 'Enviado',

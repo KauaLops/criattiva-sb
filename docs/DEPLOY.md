@@ -30,6 +30,7 @@ Crie um arquivo `.env.producao` fora do repositório (ou cadastre as variáveis 
 | `MERCADOPAGO_PUBLIC_KEY`, `MERCADOPAGO_ACCESS_TOKEN` | para cartão online e Pix automático | Credenciais de **produção** do Mercado Pago. Só o Access Token já liga o Pix automático; o cartão online precisa das duas. Sem elas, o cartão é combinado com a loja e o Pix é confirmado manualmente. |
 | `MERCADOPAGO_WEBHOOK_SECRET` | com Pix automático ou cartão online | Chave das notificações. Cadastre a URL `https://sua-loja.com.br/api/v1/payments/mercadopago/webhook` no Mercado Pago. |
 | `CARD_PAYMENTS_MAINTENANCE` | até o cartão ficar pronto | Padrão `true`: o cartão aparece no checkout como "em manutenção" e a loja não aceita pedidos com ele. Use `false` para liberar o cartão. |
+| `REVIEWS_REQUIRE_PURCHASE` | quando a loja for ao ar | `true` faz a avaliação de produto valer só para quem comprou e pagou. Sem ela (padrão `false`), qualquer cliente com conta avalia. |
 | `GOOGLE_CLIENT_ID` | opcional | Liga o botão "Entrar com Google". Cadastre o domínio HTTPS nas origens autorizadas do Google Cloud. |
 | `API_DOCS` | opcional | `false` (padrão em produção). `true` libera o Swagger em `/api/v1/docs`. |
 | `LOG_FORMAT`, `LOG_LEVEL` | opcional | Padrão em produção: `json` e `INFO`. |

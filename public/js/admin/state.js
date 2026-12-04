@@ -16,6 +16,12 @@ const PER_PAGE = 20;
 let listState = { resource: '', page: 1, q: '', filters: {}, total: 0, pages: 1 };
 let listRequest = 0;
 let searchTimer = null;
+// Locais onde a loja sabe mostrar um banner. O valor é o que o servidor grava; o texto é o que o painel mostra.
+const BANNER_PLACEMENTS = [
+  ['home', 'Topo da página inicial'],
+  ['products', 'Acima dos produtos'],
+  ['news', 'Acima das novidades'],
+];
 // Filtros exibidos acima de cada lista. Valores simples usam o rótulo de statusLabel().
 const listFilters = {
   orders: [
@@ -98,7 +104,7 @@ const sectionInfo = {
     'solicitação',
   ],
   customers: ['Clientes', 'Consulte os dados de contato e relacionamento com seus clientes.', 'cliente'],
-  reviews: ['Avaliações', 'Modere comentários e escolha avaliações para destacar na loja.', 'avaliação'],
+  reviews: ['Avaliações', 'Publique as avaliações dos clientes. As destacadas aparecem primeiro na loja.', 'avaliação'],
 };
 const configs = {
   products: {
@@ -186,7 +192,7 @@ const configs = {
       ['image_url', 'Imagem do banner', 'image'],
       ['button_text', 'Texto do botão', 'text'],
       ['button_url', 'Link do botão', 'url'],
-      ['placement', 'Local de exibição', 'text'],
+      ['placement', 'Local de exibição', 'select', BANNER_PLACEMENTS],
       ['sort_order', 'Ordem de exibição', 'number'],
       ['starts_at', 'Início da campanha', 'datetime'],
       ['ends_at', 'Fim da campanha', 'datetime'],
@@ -248,7 +254,7 @@ const configs = {
         'Status do pedido',
         'select',
         [
-          ['aguardando_pagamento', 'Aguardando Pix'],
+          ['aguardando_pagamento', 'Aguardando pagamento'],
           ['recebido', 'Recebido'],
           ['em_producao', 'Em produção'],
           ['enviado', 'Enviado'],
@@ -316,12 +322,14 @@ const configs = {
       ['customer_name', 'Cliente'],
       ['rating', 'Nota'],
       ['comment', 'Comentário'],
+      ['tags', 'Etiquetas'],
+      ['photos', 'Fotos'],
       ['approved', 'Aprovada'],
       ['featured', 'Destaque'],
     ],
     fields: [
       ['approved', 'Publicar avaliação', 'boolean'],
-      ['featured', 'Destacar na loja', 'boolean'],
+      ['featured', 'Mostrar entre as primeiras', 'boolean'],
     ],
   },
 };
@@ -363,14 +371,12 @@ const settingsSchemas = {
       ['productsDescription', 'Descrição da seção de produtos', 'textarea'],
       ['newsTitle', 'Título da seção de novidades', 'text'],
       ['newsDescription', 'Descrição da seção de novidades', 'textarea'],
-      ['aboutTitle', 'Título da seção institucional', 'text'],
       ['promoTitle', 'Título da chamada para orçamento', 'text'],
       ['promoDescription', 'Descrição da chamada para orçamento', 'textarea'],
       ['quoteTitle', 'Título do formulário de orçamento', 'text'],
       ['quoteDescription', 'Descrição do formulário de orçamento', 'textarea'],
       ['showProducts', 'Exibir produtos', 'boolean'],
       ['showNews', 'Exibir novidades', 'boolean'],
-      ['showAbout', 'Exibir seção institucional', 'boolean'],
       ['showReviews', 'Exibir carrossel de produtos', 'boolean'],
       ['showQuote', 'Exibir seção de orçamento', 'boolean'],
     ],
@@ -425,7 +431,7 @@ const homeSectionNames = {
   products: 'Produtos',
   promo: 'Chamada para orçamento',
   news: 'Novidades',
-  about: 'Sobre a marca',
+  testimonials: 'Avaliações de clientes',
   reviews: 'Carrossel de produtos',
   quote: 'Formulário de orçamento',
 };

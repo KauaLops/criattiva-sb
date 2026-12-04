@@ -35,8 +35,11 @@ Com a documentação ligada (`API_DOCS`), a versão interativa fica em `/api/v1/
 | POST | `/api/v1/public/orders/{order_id}/card-payment` | Cliente + CSRF | Pagar o pedido com cartão (Mercado Pago) |
 | GET | `/api/v1/public/pages/{slug}` | Pública | Página institucional publicada |
 | GET | `/api/v1/public/policies` | Pública | Termos e políticas |
+| GET | `/api/v1/public/products/{slug}` | Pública | Página do produto, com as avaliações de quem comprou |
 | POST | `/api/v1/public/quotes` | Pública | Pedir orçamento |
 | POST | `/api/v1/public/reviews` | Cliente + CSRF | Enviar avaliação (fica em moderação) |
+| POST | `/api/v1/public/reviews/photos` | Cliente + CSRF | Enviar foto para a avaliação de um produto |
+| POST | `/api/v1/public/reviews/{review_id}/helpful` | Pública | Marcar uma avaliação de produto como útil |
 | POST | `/api/v1/public/shipping-quote` | Pública | Calcular frete |
 
 ## Pagamentos

@@ -12,6 +12,12 @@ def store_page():
     return FileResponse(HTML_DIR / "index.html")
 
 
+@router.get("/produto/{slug}")
+def product_page(slug: str):
+    # A própria loja (index.html) monta a página do produto a partir do endereço.
+    return FileResponse(HTML_DIR / "index.html")
+
+
 @router.get("/admin")
 def admin_page():
     return FileResponse(HTML_DIR / "admin.html")

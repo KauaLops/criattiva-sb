@@ -1,11 +1,14 @@
 import re
 import uuid
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, UploadFile
 
-from ...db import pool
-from ...core.constants import EMAIL_RE
+from ...core import config as app_config
+from ...core.constants import EMAIL_RE, image_matches_type
 from ...core.customer_dependencies import customer_write_auth
+from ...db import pool
+from ...models import Review
+from ...repositories.reviews import ReviewRepository
 from ...repositories.settings import SettingsRepository
 from ...schemas.card_payments import CardPaymentRequest
 from ...schemas.orders import CheckoutRequest
@@ -14,6 +17,20 @@ from ...services.card_payments import CardPaymentService
 from ...services.checkout import CARD_MAINTENANCE_MESSAGE, CheckoutService, allowed_payment_methods, card_in_maintenance
 from ...services.pix import pix_receiver
 from ...services.rate_limit import rate_check
+from ...services.customer_auth import CUSTOMER_SESSION_COOKIE, get_customer
+from ...services.review_details import (
+    MAX_PHOTOS,
+    MAX_TAGS,
+    PHOTO_MAX_BYTES,
+    PHOTO_TYPES,
+    REVIEW_TAGS,
+    clean_photos,
+    clean_tags,
+    purchased_variant,
+    save_photo,
+    tag_counts,
+    voter_hash,
+)
 from ...services.shipping import available_shipping_methods, calculate_shipping
 
 router = APIRouter(tags=["Loja: público"])
@@ -47,22 +64,67 @@ def create_review(request: Request, body: dict = Body(...), auth: dict = Depends
     else:
         rating = -1
     product_id = body.get("product_id") or None
+    tags, photos, variant = clean_tags(body.get("tags")), clean_photos(body.get("photos")), {}
+    if (tags or photos) and not product_id:
+        raise HTTPException(status_code=400, detail="Etiquetas e fotos valem só para avaliações de produto.")
     if not name or len(name) > 160 or len(comment) < 3 or len(comment) > 2000 or rating < 0 or rating > 5:
         raise HTTPException(status_code=400, detail="Escolha uma nota de 0 a 5 estrelas e escreva seu comentário.")
     with pool.connection() as connection:
+        reviews = ReviewRepository(connection)
+        if not product_id and reviews.account_has_review(account["account_id"]):
+            raise HTTPException(status_code=409, detail="Você já avaliou a Criattiva. Obrigada pelo carinho!")
         if product_id:
             try:
                 product_id = uuid.UUID(str(product_id))
             except ValueError:
                 raise HTTPException(status_code=400, detail="Produto inválido.")
-            exists = connection.execute("SELECT 1 FROM products WHERE id=%s AND active=true AND deleted_at IS NULL", (product_id,)).fetchone()
+            exists = connection.execute("SELECT custom_options FROM products WHERE id=%s AND active=true AND deleted_at IS NULL", (product_id,)).fetchone()
             if not exists:
                 raise HTTPException(status_code=404, detail="Produto não encontrado.")
-        connection.execute(
-            "INSERT INTO reviews(product_id,customer_account_id,customer_name,rating,comment) VALUES(%s,%s,%s,%s,%s)",
-            (product_id, account["account_id"], name, rating, comment),
-        )
-    return {"message": "Obrigada pela avaliação! Ela poderá aparecer no carrossel após a revisão da equipe."}
+            if app_config.REVIEWS_REQUIRE_PURCHASE and not reviews.customer_bought_product(account["customer_id"], product_id):
+                raise HTTPException(status_code=403, detail="Só quem já comprou este produto pode avaliá-lo. Depois que o pedido for pago, é só voltar aqui.")
+            if reviews.account_has_product_review(account["account_id"], product_id):
+                raise HTTPException(status_code=409, detail="Você já avaliou este produto. Obrigada pelo carinho!")
+            if rating < 1:
+                raise HTTPException(status_code=400, detail="Escolha uma nota de 1 a 5 estrelas.")
+            variant = purchased_variant(connection, account["customer_id"], product_id, exists["custom_options"])
+        reviews.insert(Review(product_id=product_id, customer_account_id=account["account_id"], customer_name=name, rating=rating, comment=comment, tags=tags, photos=photos, variant=variant))
+    return {"message": "Obrigada pela avaliação! Ela aparece na loja assim que a nossa equipe aprovar."}
+
+
+@router.post("/public/reviews/photos", status_code=201, summary="Enviar foto para a avaliação de um produto")
+async def upload_review_photo(request: Request, image: UploadFile = File(...), auth: dict = Depends(customer_write_auth)):
+    rate_check(request, "review_photo")
+    content_type = image.content_type or ""
+    if content_type not in PHOTO_TYPES:
+        raise HTTPException(status_code=400, detail="Envie uma foto JPG, PNG ou WebP.")
+    content = await image.read(PHOTO_MAX_BYTES + 1)
+    if len(content) > PHOTO_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="A foto deve ter até 5 MB.")
+    if not image_matches_type(content, content_type):
+        raise HTTPException(status_code=400, detail="O arquivo enviado não é uma foto válida.")
+    return {"url": save_photo(content, content_type)}
+
+
+@router.post("/public/reviews/{review_id}/helpful", summary="Marcar uma avaliação de produto como útil")
+def mark_review_helpful(review_id: str, request: Request):
+    rate_check(request, "review_helpful")
+    try:
+        review_uuid = uuid.UUID(review_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Avaliação não encontrada.")
+    account_id = None
+    if request.cookies.get(CUSTOMER_SESSION_COOKIE):
+        try:
+            account_id = get_customer(request, pool)["account"]["account_id"]
+        except HTTPException:
+            account_id = None
+    voter = voter_hash(account_id, request.client.host if request.client else "", request.headers.get("user-agent", ""))
+    with pool.connection() as connection:
+        total = ReviewRepository(connection).add_helpful_vote(review_uuid, voter)
+    if total is None:
+        raise HTTPException(status_code=404, detail="Avaliação não encontrada.")
+    return {"helpful": total}
 
 
 @router.post("/public/shipping-quote", summary="Calcular frete")
@@ -106,6 +168,37 @@ def pay_order_with_card(order_id: str, request: Request, body: dict = Body(...),
     return CardPaymentService(pool).pay(order_id, auth["account"]["customer_id"], payment)
 
 
+@router.get("/public/products/{slug}", summary="Página do produto, com as avaliações de quem comprou")
+def public_product(slug: str):
+    with pool.connection() as connection:
+        product = connection.execute(
+            """SELECT p.id,p.title,p.slug,p.description,p.price,p.compare_at_price,p.stock,p.made_to_order,p.images,p.custom_options,
+                      p.category_id,c.name AS category_name
+               FROM products p LEFT JOIN categories c ON c.id=p.category_id AND c.deleted_at IS NULL
+               WHERE p.slug=%s AND p.active=true AND p.deleted_at IS NULL""",
+            (slug,),
+        ).fetchone()
+        if not product:
+            raise HTTPException(status_code=404, detail="Produto não encontrado.")
+        review_repository = ReviewRepository(connection)
+        reviews = [_product_review(review, verified, helpful) for review, verified, helpful in review_repository.for_product(product["id"])]
+        summary = review_repository.product_summary(product["id"])
+    summary["tags"] = tag_counts(reviews)
+    summary["withPhotos"] = sum(1 for review in reviews if review["photos"])
+    summary["verified"] = sum(1 for review in reviews if review["verified_purchase"])
+    return {
+        "product": product,
+        "reviews": reviews,
+        "reviewSummary": summary,
+        "reviewsRequirePurchase": app_config.REVIEWS_REQUIRE_PURCHASE,
+        "reviewOptions": {"tags": REVIEW_TAGS, "maxTags": MAX_TAGS, "maxPhotos": MAX_PHOTOS},
+    }
+
+
+# O carrossel da home mostra só as melhores avaliações (4 e 5 estrelas). A média e as barras continuam com todas.
+HOME_MIN_RATING = 4
+
+
 @router.get("/public/home", summary="Dados da página inicial da loja")
 def public_home():
     with pool.connection() as connection:
@@ -116,13 +209,9 @@ def public_home():
           ORDER BY featured DESC,publish_at DESC NULLS LAST,created_at DESC LIMIT 4""").fetchall()
         banners = connection.execute("""SELECT id,title,description,image_url,button_text,button_url,placement FROM banners WHERE active=true AND deleted_at IS NULL
           AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>=now()) ORDER BY sort_order ASC,created_at DESC""").fetchall()
-        reviews = connection.execute(
-            """SELECT r.customer_name,r.rating,r.comment
-               FROM reviews r
-               JOIN customer_accounts a ON a.id=r.customer_account_id AND a.email_verified_at IS NOT NULL
-               WHERE r.approved=true AND r.featured=true AND r.deleted_at IS NULL
-               ORDER BY r.created_at DESC LIMIT 12"""
-        ).fetchall()
+        review_repository = ReviewRepository(connection)
+        reviews = [_home_review(review, verified, product) for review, verified, product in review_repository.highlights(min_rating=HOME_MIN_RATING)]
+        review_summary = {**review_repository.summary(), "distribution": review_repository.distribution()}
         categories = connection.execute("SELECT id,name,slug FROM categories WHERE active=true AND deleted_at IS NULL ORDER BY sort_order,name").fetchall()
         pages = connection.execute("SELECT title,slug FROM pages WHERE status='published' AND deleted_at IS NULL ORDER BY title").fetchall()
     config = {item["setting_key"]: item["value"] for item in settings}
@@ -136,7 +225,45 @@ def public_home():
         config["payments"] = {**payments, "methods": allowed_payment_methods(payments)}
     if isinstance(config.get("shipping"), dict):
         config["shipping"] = {**config["shipping"], "methods": available_shipping_methods(config["shipping"])}
-    return {"settings": config, "products": products, "news": news, "banners": banners, "reviews": reviews, "categories": categories, "pages": pages}
+    return {"settings": config, "products": products, "news": news, "banners": banners, "reviews": reviews, "reviewSummary": review_summary, "categories": categories, "pages": pages}
+
+
+def _public_name(full_name: str) -> str:
+    """Mostra só o primeiro nome e a inicial do sobrenome ("Maria S.") para proteger a privacidade do cliente."""
+    parts = full_name.split()
+    if not parts:
+        return "Cliente"
+    return f"{parts[0]} {parts[-1][0].upper()}." if len(parts) > 1 else parts[0]
+
+
+def _public_review(review: Review, verified_purchase: bool) -> dict:
+    return {
+        "customer_name": _public_name(review.customer_name),
+        "rating": review.rating,
+        "comment": review.comment,
+        "created_at": review.created_at,
+        "verified_purchase": verified_purchase,
+    }
+
+
+def _home_review(review: Review, verified_purchase: bool, product: dict | None) -> dict:
+    return {
+        **_public_review(review, verified_purchase),
+        "tags": review.tags or [],
+        "photos": review.photos or [],
+        "product": product,
+    }
+
+
+def _product_review(review: Review, verified_purchase: bool, helpful: int) -> dict:
+    return {
+        **_public_review(review, verified_purchase),
+        "id": review.id,
+        "tags": review.tags or [],
+        "photos": review.photos or [],
+        "variant": review.variant or {},
+        "helpful": helpful,
+    }
 
 
 @router.get("/public/news", summary="Novidades publicadas")

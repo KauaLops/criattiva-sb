@@ -63,7 +63,11 @@ function closeCustomerAccount(keepCheckout = false) {
   modal.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('account-modal-open');
   $('.account-dialog')?.classList.remove('account-dialog-profile');
-  if (!keepCheckout) checkoutPending = false;
+  if (!keepCheckout) {
+    checkoutPending = false;
+    reviewFormPending = false;
+    productReviewPending = false;
+  }
   $('#customer-account-trigger')?.focus();
 }
 function customerAuthMarkup(message = '') {
@@ -299,6 +303,14 @@ function acceptCustomerSession(data) {
   if (continueCheckout) {
     checkoutPending = false;
     renderCheckoutForm();
+  }
+  if (reviewFormPending && typeof openReviewForm === 'function') {
+    reviewFormPending = false;
+    openReviewForm();
+  }
+  if (productReviewPending && typeof openProductReviewForm === 'function') {
+    productReviewPending = false;
+    openProductReviewForm();
   }
 }
 async function submitCustomerAuth(event) {
