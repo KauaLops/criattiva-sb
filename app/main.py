@@ -13,7 +13,7 @@ from .core.errors import DomainError
 from .core.logging import configure_logging, current_request_id, new_request_id, request_id_var
 from .core.config import API_DOCS, API_V1_PREFIX, IS_PRODUCTION, LEGACY_API_PREFIX, LOG, PUBLIC_DIR, UPLOAD_DIR
 from .db import pool
-from .api.routes import admin, auth, customer_auth, health, resources, storefront, web
+from .api.routes import admin, auth, customer_auth, health, payments, resources, storefront, web
 
 configure_logging(IS_PRODUCTION)
 HTTP_LOG = LOG.getChild("http")
@@ -70,9 +70,12 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     response.headers.setdefault(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://accounts.google.com/gsi/; "
-        "frame-src https://accounts.google.com/gsi/; "
+        # Mercado Pago: o formulário do cartão (Card Payment Brick) carrega o SDK e abre os campos do cartão em quadros próprios.
+        "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://sdk.mercadopago.com https://*.mercadopago.com https://*.mlstatic.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' data: https://fonts.gstatic.com https://*.mlstatic.com; img-src 'self' data: https:; "
+        "connect-src 'self' https://accounts.google.com/gsi/ https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com; "
+        "frame-src https://accounts.google.com/gsi/ https://www.google.com https://maps.google.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mercadolivre.com; "
         "object-src 'none'; frame-ancestors 'none'",
     )
     if IS_PRODUCTION:
@@ -145,7 +148,7 @@ async def unexpected_exception_handler(_request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"error": message, "requestId": request_id}, headers={"X-Request-ID": request_id})
 
 
-API_ROUTERS = (auth, customer_auth, admin, resources, storefront, health)
+API_ROUTERS = (auth, customer_auth, admin, resources, storefront, payments, health)
 for route_module in API_ROUTERS:
     app.include_router(route_module.router, prefix=API_V1_PREFIX)
 for route_module in API_ROUTERS:

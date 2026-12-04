@@ -13,6 +13,9 @@ TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", "")
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["APP_ENV"] = "development"
 os.environ.setdefault("SESSION_SECRET", "segredo-de-teste-com-mais-de-32-caracteres")
+# As credenciais do Mercado Pago do .env local não valem nos testes: cada teste liga o que precisa.
+for _key in ("MERCADOPAGO_PUBLIC_KEY", "MERCADOPAGO_ACCESS_TOKEN", "MERCADOPAGO_WEBHOOK_SECRET"):
+    os.environ[_key] = ""
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,7 +37,7 @@ def _locations(postal_code: str) -> dict:
 
 @pytest.fixture(autouse=True)
 def fake_postal_codes(monkeypatch):
-    """Evita chamadas à BrasilAPI durante os testes."""
+    """Evita chamadas às APIs de CEP durante os testes."""
     from app.services import shipping
 
     monkeypatch.setattr(shipping, "lookup_postal_code", _locations)
@@ -98,7 +101,7 @@ def clean_tables(request):
 
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as connection:
         connection.execute(
-            "TRUNCATE order_events, orders, customer_sessions, customer_email_verifications, customer_password_resets, "
+            "TRUNCATE card_payments, banners, order_events, orders, customer_sessions, customer_email_verifications, customer_password_resets, "
             "customer_accounts, customers, products, categories, reviews, quote_requests, "
             "admin_sessions, admin_password_resets, audit_logs, admins RESTART IDENTITY CASCADE"
         )
@@ -196,3 +199,11 @@ def order_payload(product_id, quantity=1, name="Maria Cliente", zip_code="585801
         "paymentMethod": payment,
         "shippingMethod": shipping,
     }
+
+
+@pytest.fixture(autouse=True)
+def card_payments_available(monkeypatch):
+    """Os testes de cartão rodam com o cartão liberado; os de manutenção ligam a chave de novo."""
+    from app.core import config
+
+    monkeypatch.setattr(config, "CARD_PAYMENTS_MAINTENANCE", False)

@@ -32,11 +32,18 @@ Com a documentação ligada (`API_DOCS`), a versão interativa fica em `/api/v1/
 | GET | `/api/v1/public/home` | Pública | Dados da página inicial da loja |
 | GET | `/api/v1/public/news` | Pública | Novidades publicadas |
 | POST | `/api/v1/public/orders` | Cliente + CSRF | Finalizar pedido |
+| POST | `/api/v1/public/orders/{order_id}/card-payment` | Cliente + CSRF | Pagar o pedido com cartão (Mercado Pago) |
 | GET | `/api/v1/public/pages/{slug}` | Pública | Página institucional publicada |
 | GET | `/api/v1/public/policies` | Pública | Termos e políticas |
 | POST | `/api/v1/public/quotes` | Pública | Pedir orçamento |
 | POST | `/api/v1/public/reviews` | Cliente + CSRF | Enviar avaliação (fica em moderação) |
 | POST | `/api/v1/public/shipping-quote` | Pública | Calcular frete |
+
+## Pagamentos
+
+| Método | Rota | Acesso | Descrição |
+| --- | --- | --- | --- |
+| POST | `/api/v1/payments/mercadopago/webhook` | Pública | Notificações de pagamento do Mercado Pago |
 
 ## Painel: acesso
 

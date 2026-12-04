@@ -73,3 +73,8 @@ def test_front_usa_somente_a_v1():
     for script in (ROOT / "public" / "js").rglob("*.js"):
         unversioned += [f"{script.name}: {match}" for match in re.findall(r"[`'\"]/api/(?!v1/)[^`'\"]*", script.read_text(encoding="utf-8"))]
     assert unversioned == []
+
+
+def test_loja_permite_o_mapa_do_google_no_rodape(client):
+    politica = client.get("/").headers["Content-Security-Policy"]
+    assert "frame-src https://accounts.google.com/gsi/ https://www.google.com https://maps.google.com " in politica

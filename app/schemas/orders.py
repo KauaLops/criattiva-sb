@@ -37,6 +37,8 @@ class CheckoutRequest:
     items: list[CartItem]
     shipping_method: str
     payment_method: str
+    # Pagamento em dinheiro: None = não informado, 0 = não precisa de troco, valor = troco para quanto.
+    cash_change_for: Decimal | None = None
 
     @property
     def quantities(self) -> dict[str, int]:
@@ -68,10 +70,29 @@ class CheckoutRequest:
             items=[_parse_item(item) for item in requested],
             shipping_method=str(body.get("shippingMethod") or "A combinar"),
             payment_method=str(body.get("paymentMethod") or ""),
+            cash_change_for=_parse_cash_change(body.get("cashChangeFor")),
         )
         if any(total > MAX_QUANTITY_PER_PRODUCT for total in request.quantities.values()):
             raise DomainError(f"A quantidade por produto não pode passar de {MAX_QUANTITY_PER_PRODUCT} unidades.")
         return request
+
+
+def _parse_cash_change(value) -> Decimal | None:
+    """Aceita vazio (sem troco), número ou texto como "50", "50,00" ou "R$ 1.050,00"."""
+    if value is None or value == "" or value is False:
+        return None
+    if isinstance(value, bool):
+        raise DomainError("Informe o valor do troco.")
+    text = str(value).strip().replace("R$", "").replace(" ", "")
+    if "," in text:
+        text = text.replace(".", "").replace(",", ".")
+    try:
+        amount = Decimal(text).quantize(Decimal("0.01"))
+    except Exception:
+        raise DomainError("Informe o valor do troco, por exemplo 50,00.")
+    if not amount.is_finite() or amount < 0 or amount > Decimal("100000"):
+        raise DomainError("Informe o valor do troco, por exemplo 50,00.")
+    return amount
 
 
 @dataclass

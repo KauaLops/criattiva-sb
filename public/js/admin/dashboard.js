@@ -11,7 +11,7 @@ async function renderDashboard() {
       [
         'Pedidos recebidos',
         m.orders,
-        `${m.pendingOrders} aguardando atendimento · ${m.awaitingPayments || 0} aguardando Pix`,
+        `${m.pendingOrders} aguardando atendimento · ${m.awaitingPayments || 0} aguardando pagamento`,
         '▣',
       ],
       ['Produtos ativos', m.products, `${m.unavailable} indisponíveis · ${m.saleProducts} em promoção`, '▧'],

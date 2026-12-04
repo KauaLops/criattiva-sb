@@ -35,7 +35,7 @@ RESOURCE_LISTING: dict[str, dict[str, Any]] = {
 }
 SETTINGS_KEYS = {"company", "branding", "home", "footer", "maintenance", "seo", "header_menu", "payments", "shipping", "automessages"}
 IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
-RATE_WINDOWS = {"login": (8, 15 * 60), "recovery": (4, 60 * 60), "customer_login": (8, 15 * 60), "customer_register": (5, 60 * 60), "customer_verify": (10, 15 * 60), "customer_google": (10, 15 * 60), "customer_recovery": (4, 60 * 60), "customer_password_reset": (10, 15 * 60), "quote": (5, 60 * 60), "review": (5, 60 * 60), "shipping_quote": (30, 60), "order": (10, 60 * 60)}
+RATE_WINDOWS = {"login": (8, 15 * 60), "recovery": (4, 60 * 60), "customer_login": (8, 15 * 60), "customer_register": (5, 60 * 60), "customer_verify": (10, 15 * 60), "customer_google": (10, 15 * 60), "customer_recovery": (4, 60 * 60), "customer_password_reset": (10, 15 * 60), "quote": (5, 60 * 60), "review": (5, 60 * 60), "review_photo": (20, 60 * 60), "review_helpful": (60, 60 * 60), "shipping_quote": (30, 60), "order": (10, 60 * 60), "card_payment": (8, 15 * 60)}
 
 
 def image_matches_type(content: bytes, content_type: str) -> bool:

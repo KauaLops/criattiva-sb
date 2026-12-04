@@ -21,3 +21,12 @@ UPLOAD_DIR = ROOT / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 if IS_PRODUCTION and len(os.getenv("SESSION_SECRET", "")) < 32:
     raise RuntimeError("Configure SESSION_SECRET com pelo menos 32 caracteres em produção.")
+# Pagamento com cartão pelo Mercado Pago (Card Payment Brick). Sem as duas chaves, o cartão continua
+# sendo combinado com a loja, como antes. Use as credenciais de teste fora de produção.
+MERCADOPAGO_PUBLIC_KEY = os.getenv("MERCADOPAGO_PUBLIC_KEY", "").strip()
+MERCADOPAGO_ACCESS_TOKEN = os.getenv("MERCADOPAGO_ACCESS_TOKEN", "").strip()
+# Chave secreta das notificações (webhooks), em Suas integrações → Webhooks no painel do Mercado Pago.
+MERCADOPAGO_WEBHOOK_SECRET = os.getenv("MERCADOPAGO_WEBHOOK_SECRET", "").strip()
+# Enquanto o cartão não está pronto, a loja mostra a opção como "em manutenção" e não aceita pedidos com ele.
+# Para liberar o cartão de novo, use CARD_PAYMENTS_MAINTENANCE=false.
+CARD_PAYMENTS_MAINTENANCE = os.getenv("CARD_PAYMENTS_MAINTENANCE", "true").strip().lower() in {"1", "true", "sim", "yes", "on"}

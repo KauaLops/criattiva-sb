@@ -26,11 +26,11 @@ class OrderRepository:
             (name, email, phone, Jsonb(address), customer_id),
         )
 
-    def insert_order(self, *, order_number: str, customer_id, name: str, email: str, total, items: list, delivery: dict, payment_method: str) -> dict:
+    def insert_order(self, *, order_number: str, customer_id, name: str, email: str, total, items: list, delivery: dict, payment_method: str, status: str = "recebido") -> dict:
         return self.connection.execute(
             """INSERT INTO orders(order_number,customer_id,customer_name,customer_email,total,items,delivery,status,payment_method)
-               VALUES(%s,%s,%s,%s,%s,%s,%s,'recebido',%s) RETURNING id,order_number,total,status,payment_status""",
-            (order_number, customer_id, name, email, total, Jsonb(items), Jsonb(delivery), payment_method),
+               VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,order_number,total,status,payment_status""",
+            (order_number, customer_id, name, email, total, Jsonb(items), Jsonb(delivery), status, payment_method),
         ).fetchone()
 
     def insert_event(self, order_id, actor: str, old_status, new_status: str, note: str) -> None:

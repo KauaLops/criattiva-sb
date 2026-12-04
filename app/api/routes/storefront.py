@@ -7,8 +7,11 @@ from ...db import pool
 from ...core.constants import EMAIL_RE
 from ...core.customer_dependencies import customer_write_auth
 from ...repositories.settings import SettingsRepository
+from ...schemas.card_payments import CardPaymentRequest
 from ...schemas.orders import CheckoutRequest
-from ...services.checkout import CheckoutService, allowed_payment_methods
+from ...services import mercadopago
+from ...services.card_payments import CardPaymentService
+from ...services.checkout import CARD_MAINTENANCE_MESSAGE, CheckoutService, allowed_payment_methods, card_in_maintenance
 from ...services.pix import pix_receiver
 from ...services.rate_limit import rate_check
 from ...services.shipping import available_shipping_methods, calculate_shipping
@@ -93,6 +96,16 @@ def create_order(request: Request, body: dict = Body(...), auth: dict = Depends(
     return placed.to_response()
 
 
+@router.post("/public/orders/{order_id}/card-payment", summary="Pagar o pedido com cartão (Mercado Pago)")
+def pay_order_with_card(order_id: str, request: Request, body: dict = Body(...), auth: dict = Depends(customer_write_auth)):
+    """Recebe o token gerado pelo formulário do Mercado Pago e cobra o total do pedido. Nenhum dado do cartão passa pelo servidor."""
+    rate_check(request, "card_payment")
+    if card_in_maintenance():
+        raise HTTPException(status_code=503, detail=CARD_MAINTENANCE_MESSAGE)
+    payment = CardPaymentRequest.from_payload(body)
+    return CardPaymentService(pool).pay(order_id, auth["account"]["customer_id"], payment)
+
+
 @router.get("/public/home", summary="Dados da página inicial da loja")
 def public_home():
     with pool.connection() as connection:
@@ -114,7 +127,10 @@ def public_home():
         pages = connection.execute("SELECT title,slug FROM pages WHERE status='published' AND deleted_at IS NULL ORDER BY title").fetchall()
     config = {item["setting_key"]: item["value"] for item in settings}
     payments = config.get("payments")
-    config["pixEnabled"] = pix_receiver(payments) is not None
+    config["pixEnabled"] = pix_receiver(payments) is not None or mercadopago.api_enabled()
+    config["pixAutomatic"] = mercadopago.api_enabled()
+    config["cardMaintenance"] = card_in_maintenance()
+    config["cardOnline"] = mercadopago.card_payments_enabled() and not config["cardMaintenance"]
     if isinstance(payments, dict):
         # A vitrine mostra exatamente as formas de pagamento que o checkout aceita.
         config["payments"] = {**payments, "methods": allowed_payment_methods(payments)}
