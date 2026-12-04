@@ -29,6 +29,7 @@ Com a documentação ligada (`API_DOCS`), a versão interativa fica em `/api/v1/
 
 | Método | Rota | Acesso | Descrição |
 | --- | --- | --- | --- |
+| GET | `/api/v1/public/about` | Pública | Página Sobre Nós: conteúdo, indicadores reais e avaliações aprovadas |
 | GET | `/api/v1/public/home` | Pública | Dados da página inicial da loja |
 | GET | `/api/v1/public/news` | Pública | Novidades publicadas |
 | POST | `/api/v1/public/orders` | Cliente + CSRF | Finalizar pedido |
@@ -63,6 +64,8 @@ Com a documentação ligada (`API_DOCS`), a versão interativa fica em `/api/v1/
 
 | Método | Rota | Acesso | Descrição |
 | --- | --- | --- | --- |
+| GET | `/api/v1/admin/about` | Painel | Ler o conteúdo da página Sobre Nós |
+| PUT | `/api/v1/admin/about` | Painel + CSRF | Publicar o conteúdo da página Sobre Nós |
 | GET | `/api/v1/admin/admins` | Painel | Listar equipe administrativa |
 | POST | `/api/v1/admin/admins` | Painel + CSRF | Criar acesso administrativo |
 | PATCH | `/api/v1/admin/admins/{admin_id}` | Painel + CSRF | Alterar acesso administrativo |

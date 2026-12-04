@@ -30,7 +30,10 @@ async function applySettings() {
         (nav) =>
           (nav.innerHTML = items
             .filter((item) => item.active !== false)
-            .map((item) => `<a href="${esc(safeHref(item.url))}">${esc(item.label || 'Link')}</a>`)
+            .map(
+              (item) =>
+                `<a href="${esc(safeHref(/^\/?#sobre$/.test(String(item.url || '').trim()) ? '/sobre' : item.url))}">${esc(item.label || 'Link')}</a>`,
+            )
             .join('')),
       );
     const brand = settings.branding || {};

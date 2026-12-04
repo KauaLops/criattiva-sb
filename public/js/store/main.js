@@ -57,7 +57,11 @@ async function boot() {
     const response = await fetch('/api/v1/public/home');
     if (!response.ok) throw new Error('A loja não está disponível no momento.');
     storeData = await response.json();
-    renderHome();
+    const productSlug = currentProductSlug();
+    const maintenance = storeData.settings?.maintenance?.enabled;
+    if (productSlug && !maintenance) await renderProductPage(productSlug);
+    else if (isAboutPage() && !maintenance) await renderAboutPage();
+    else renderHome();
   } catch (error) {
     $('#store-main').innerHTML =
       `<div class="maintenance"><div><h1>Estamos ajustando a vitrine.</h1><p>${escapeHtml(error.message)}</p><a class="store-button" href="/">Tentar novamente</a></div></div>`;

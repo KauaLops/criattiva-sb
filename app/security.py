@@ -8,7 +8,7 @@ from fastapi import HTTPException, Request
 
 ROLE_CAPABILITIES = {
     "principal": {"*"},
-    "conteudo": {"dashboard", "news", "banners", "pages", "policies"},
+    "conteudo": {"dashboard", "news", "banners", "pages", "policies", "about"},
     "vendas": {"dashboard", "products", "categories", "orders", "customers", "reviews", "quote_requests"},
 }
 

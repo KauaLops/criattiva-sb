@@ -75,7 +75,7 @@ function can(capability) {
   const role = session.admin?.role;
   return (
     role === 'principal' ||
-    (role === 'conteudo' && ['dashboard', 'news', 'banners', 'pages', 'policies'].includes(capability)) ||
+    (role === 'conteudo' && ['dashboard', 'news', 'banners', 'pages', 'policies', 'about'].includes(capability)) ||
     (role === 'vendas' &&
       ['dashboard', 'products', 'categories', 'orders', 'quote_requests', 'customers', 'reviews'].includes(capability))
   );
@@ -85,6 +85,7 @@ function labelPage(page) {
     {
       dashboard: 'Dashboard',
       settings: 'Configurações da loja',
+      about: 'Sobre Nós',
       admins: 'Administradores',
       audit: 'Histórico de atividades',
       trash: 'Lixeira',
@@ -94,7 +95,8 @@ function labelPage(page) {
   );
 }
 async function navigate(page) {
-  if (page !== 'dashboard' && !['settings', 'admins', 'audit', 'trash'].includes(page) && !configs[page]) return;
+  if (page !== 'dashboard' && !['settings', 'about', 'admins', 'audit', 'trash'].includes(page) && !configs[page])
+    return;
   const nav = $(`.nav-item[data-page="${CSS.escape(page)}"]`);
   if (nav?.dataset.cap && !can(nav.dataset.cap)) {
     toast('Seu perfil não tem acesso a esta área.', 'error');
@@ -110,6 +112,7 @@ async function navigate(page) {
   $('#mobile-scrim').classList.remove('show');
   if (page === 'dashboard') return renderDashboard();
   if (page === 'settings') return renderSettings();
+  if (page === 'about') return renderAbout();
   if (page === 'admins') return renderAdmins();
   if (page === 'audit') return renderAudit();
   if (page === 'trash') return renderTrash();

@@ -21,7 +21,7 @@ async function renderSettings() {
             ? `<div class="field-group full"><label>Ordem das seções da página inicial</label><div class="order-list" id="home-order">${(Array.isArray(
                 value.sectionOrder,
               )
-                ? [...new Set([...value.sectionOrder, ...Object.keys(homeSectionNames)])]
+                ? mergeSectionOrder(value.sectionOrder, Object.keys(homeSectionNames))
                 : Object.keys(homeSectionNames)
               )
                 .filter((name) => homeSectionNames[name])
@@ -36,7 +36,7 @@ async function renderSettings() {
         return `<section class="settings-card"><h2>${esc(schema.title)}</h2><p>${esc(schema.desc)}</p><div class="settings-fields">${content}${orderEditor}</div><button class="button button-primary button-small" data-save-setting="${key}">Salvar ${esc(schema.title.toLocaleLowerCase('pt-BR'))}</button></section>`;
       })
       .join('');
-    main.innerHTML = `${head('Configurações da loja', 'Atualize conteúdo comercial, aparência e informações públicas da Criattiva.sb.')}<div class="settings-note">As alterações são salvas no PostgreSQL e passam a aparecer na loja pública assim que você salvar.</div><div class="settings-grid">${cards}</div>`;
+    main.innerHTML = `${head('Configurações da loja', 'Atualize conteúdo comercial, aparência e informações públicas da Criattiva.sb.')}<div class="settings-note">As alterações são salvas no PostgreSQL e passam a aparecer na loja pública assim que você salvar.</div><div class="settings-grid settings-masonry">${cards}</div>`;
     bindImagePreviews(main);
   } catch (error) {
     main.innerHTML = `<div class="empty-table"><h3>Não foi possível carregar as configurações</h3><p>${esc(error.message)}</p></div>`;
@@ -223,4 +223,15 @@ function bindImagePreviews(root = document) {
     input.addEventListener('input', render);
     render();
   });
+}
+
+// Junta a ordem salva com as seções novas. Cada seção nova entra depois da que vem antes dela na ordem padrão.
+function mergeSectionOrder(saved, defaults) {
+  const order = [...new Set(saved)];
+  defaults.forEach((key, index) => {
+    if (order.includes(key)) return;
+    const previous = order.indexOf(defaults[index - 1]);
+    order.splice(previous >= 0 ? previous + 1 : order.length, 0, key);
+  });
+  return order;
 }

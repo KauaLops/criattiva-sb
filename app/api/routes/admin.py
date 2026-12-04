@@ -5,6 +5,8 @@ from ...core.constants import EMAIL_RE, SETTINGS_KEYS
 from ...core.dependencies import auth_required, write_auth
 from ...db import pool
 from ...security import hash_password, require_capability
+from ...repositories.settings import SettingsRepository
+from ...services.about_page import SECTION_NAMES, automatic_metrics, normalize_about, stored_about
 from ...services.admin_auth import return_admin
 from ...services.audit import audit
 from ...services.business_rules import normalize_setting_methods, validate_setting
@@ -137,6 +139,31 @@ def put_setting(key: str, body: dict = Body(...), auth: dict = Depends(write_aut
           RETURNING setting_key AS key,value,updated_at""", (key, Jsonb(value))).fetchone()
     audit(admin, "update", "setting", key, {"keys": list(value)})
     return row
+
+
+@router.get("/admin/about", summary="Ler o conteúdo da página Sobre Nós")
+def get_about(auth: dict = Depends(auth_required)):
+    admin = return_admin(auth)
+    require_capability(admin, "about")
+    with pool.connection() as connection:
+        content = stored_about(SettingsRepository(connection).get("about"))
+        automatic = automatic_metrics(connection)
+    return {"content": content, "automaticMetrics": automatic, "sectionNames": SECTION_NAMES}
+
+
+@router.put("/admin/about", summary="Publicar o conteúdo da página Sobre Nós")
+def put_about(body: dict = Body(...), auth: dict = Depends(write_auth)):
+    admin = return_admin(auth)
+    require_capability(admin, "about")
+    content = normalize_about(body.get("value"))
+    with pool.connection() as connection:
+        connection.execute(
+            """INSERT INTO store_settings(setting_key,value) VALUES('about',%s)
+               ON CONFLICT(setting_key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()""",
+            (Jsonb(content),),
+        )
+    audit(admin, "update", "setting", "about", {"sections": [key for key in content["sectionOrder"] if content["sections"][key]["enabled"]]})
+    return {"content": content, "message": "Página Sobre Nós publicada."}
 
 
 @router.get("/admin/policies/{policy_id}/versions", summary="Versões anteriores de uma política")

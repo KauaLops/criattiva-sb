@@ -13,6 +13,7 @@ from ...repositories.settings import SettingsRepository
 from ...schemas.card_payments import CardPaymentRequest
 from ...schemas.orders import CheckoutRequest
 from ...services import mercadopago
+from ...services.about_page import automatic_metrics, public_about, public_metrics, stored_about
 from ...services.card_payments import CardPaymentService
 from ...services.checkout import CARD_MAINTENANCE_MESSAGE, CheckoutService, allowed_payment_methods, card_in_maintenance
 from ...services.pix import pix_receiver
@@ -215,6 +216,7 @@ def public_home():
         categories = connection.execute("SELECT id,name,slug FROM categories WHERE active=true AND deleted_at IS NULL ORDER BY sort_order,name").fetchall()
         pages = connection.execute("SELECT title,slug FROM pages WHERE status='published' AND deleted_at IS NULL ORDER BY title").fetchall()
     config = {item["setting_key"]: item["value"] for item in settings}
+    config.pop("about", None)  # a página Sobre Nós tem a própria rota (/public/about)
     payments = config.get("payments")
     config["pixEnabled"] = pix_receiver(payments) is not None or mercadopago.api_enabled()
     config["pixAutomatic"] = mercadopago.api_enabled()
@@ -226,6 +228,17 @@ def public_home():
     if isinstance(config.get("shipping"), dict):
         config["shipping"] = {**config["shipping"], "methods": available_shipping_methods(config["shipping"])}
     return {"settings": config, "products": products, "news": news, "banners": banners, "reviews": reviews, "reviewSummary": review_summary, "categories": categories, "pages": pages}
+
+
+@router.get("/public/about", summary="Página Sobre Nós: conteúdo, indicadores reais e avaliações aprovadas")
+def public_about_page():
+    with pool.connection() as connection:
+        content = stored_about(SettingsRepository(connection).get("about"))
+        metrics = public_metrics(content, automatic_metrics(connection))
+        review_repository = ReviewRepository(connection)
+        reviews = [_public_review(review, verified) for review, verified in review_repository.published(limit=content["testimonials"]["limit"])]
+        review_summary = review_repository.summary()
+    return {"about": public_about(content), "metrics": metrics, "reviews": reviews, "reviewSummary": review_summary}
 
 
 def _public_name(full_name: str) -> str:
