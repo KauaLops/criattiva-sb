@@ -32,6 +32,10 @@ function configureBrand(settings) {
     if (meta) meta.content = seo.description;
   }
 }
+// A antiga seção "Sobre" da home virou a página /sobre: links antigos do menu continuam funcionando.
+function menuUrl(url) {
+  return /^\/?#sobre$/.test(String(url || '').trim()) ? '/sobre' : url;
+}
 function renderNav() {
   const custom = storeData.settings.header_menu;
   const nav = $('#main-nav');
@@ -39,15 +43,15 @@ function renderNav() {
   let links = items
     .filter((item) => item.active !== false)
     .sort((a, b) => (a.order || 0) - (b.order || 0))
-    .map((item) => `<a href="${escapeHtml(safeHref(item.url))}">${escapeHtml(item.label || 'Link')}</a>`)
+    .map((item) => `<a href="${escapeHtml(safeHref(menuUrl(item.url)))}">${escapeHtml(item.label || 'Link')}</a>`)
     .join('');
   if (!links)
     links =
-      '<a href="/#produtos">Produtos</a><a href="/#novidades">Novidades</a><a href="/#sobre">Sobre</a><a href="/#contato">Contato</a>';
+      '<a href="/#produtos">Produtos</a><a href="/#novidades">Novidades</a><a href="/sobre">Sobre Nós</a><a href="/#contato">Contato</a>';
   nav.innerHTML = links;
 }
 function renderHome() {
-  const { settings, products, news, categories, pages } = storeData;
+  const { settings, products, news, categories } = storeData;
   configureBrand(settings);
   renderNav();
   const company = settings.company || {},
@@ -64,7 +68,13 @@ function renderHome() {
   const heroTitle = home.title || 'Feito com carinho, pensado para você';
   const heroDescription =
     home.description || 'Peças criativas e personalizadas para deixar cada momento ainda mais especial.';
-  const hero = `<section class="hero" id="hero"><div class="hero-inner"><div class="hero-copy"><div class="section-kicker">CRIATIVIDADE EM CADA DETALHE</div><h1 id="hero-title">${escapeHtml(banner?.title || heroTitle)}</h1><p id="hero-description">${escapeHtml(banner?.description || heroDescription)}</p><a id="hero-button" class="store-button" href="${escapeHtml(safeHref(banner?.button_url || home.buttonUrl || '#produtos'))}">${escapeHtml(banner?.button_text || home.buttonText || 'Conheça os produtos')} <span>→</span></a></div><img class="hero-art" src="/assets/logo-criattiva-quadrado-petroleo.jpeg" alt="Criattiva Gráfica &amp; Personalizados" fetchpriority="high"><div class="hero-controls"><button data-hero-step="-1" aria-label="Banner anterior">‹</button><button data-hero-step="1" aria-label="Próximo banner">›</button></div></div></section>`;
+  const summary = storeData.reviewSummary || {};
+  const heroRating = summary.total
+    ? `<a class="hero-rating" href="#avaliacoes"><span class="hero-rating-stars" aria-hidden="true">★★★★★</span><strong>${escapeHtml(String(summary.average).replace('.', ','))}</strong> de 5 em ${summary.total} ${summary.total === 1 ? 'avaliação' : 'avaliações'}</a>`
+    : '';
+  const heroQuote =
+    home.showQuote !== false ? '<a class="hero-secondary" href="#orcamento">Pedir um orçamento</a>' : '';
+  const hero = `<section class="hero" id="hero"><div class="hero-inner"><div class="hero-copy" data-reveal><div class="section-kicker">CRIATIVIDADE EM CADA DETALHE</div><span class="hero-cmyk" aria-hidden="true"><i></i><i></i><i></i></span><h1 id="hero-title">${escapeHtml(banner?.title || heroTitle)}</h1><p id="hero-description">${escapeHtml(banner?.description || heroDescription)}</p><a id="hero-button" class="store-button" href="${escapeHtml(safeHref(banner?.button_url || home.buttonUrl || '#produtos'))}">${escapeHtml(banner?.button_text || home.buttonText || 'Conheça os produtos')} <span>→</span></a>${heroQuote}${heroRating ? `<div class="hero-proof">${heroRating}</div>` : ''}</div><figure class="hero-media" data-reveal><span class="hero-shape hero-shape-one" aria-hidden="true"></span><span class="hero-shape hero-shape-two" aria-hidden="true"></span><span class="hero-dot hero-dot-c" aria-hidden="true"></span><span class="hero-dot hero-dot-m" aria-hidden="true"></span><span class="hero-dot hero-dot-y" aria-hidden="true"></span><img class="hero-art" src="/assets/logo-criattiva-quadrado-petroleo.jpeg" alt="Criattiva Gráfica &amp; Personalizados" fetchpriority="high"></figure><div class="hero-controls"><button data-hero-step="-1" aria-label="Banner anterior">‹</button><button data-hero-step="1" aria-label="Próximo banner">›</button></div></div></section>`;
   const chips = `<button class="filter-chip selected" data-category="all">Tudo</button>${categories.map((category) => `<button class="filter-chip" data-category="${escapeHtml(category.id)}">${escapeHtml(category.name)}</button>`).join('')}`;
   const productSection =
     home.showProducts !== false
@@ -75,22 +85,15 @@ function renderHome() {
     : news.slice(0, 3);
   const newsSection =
     home.showNews !== false
-      ? `<section class="store-section" id="novidades"><div class="section-head"><div><span class="section-kicker">DO NOSSO ATELIÊ</span><h2>${escapeHtml(home.newsTitle || 'Novidades por aqui.')}</h2><p>${escapeHtml(home.newsDescription || 'Novas ideias e coleções para acompanhar de perto.')}</p></div><a href="/novidades" class="text-link">Ver todas as novidades ↗</a></div>${placementBanner('news')}<div class="news-grid">${activeNews.length ? activeNews.map(newsCard).join('') : '<div class="store-loading" style="grid-column:1/-1;padding:30px">Em breve, novidades cheias de criatividade.</div>'}</div></section>`
+      ? `<section class="store-section" id="novidades"><div class="section-head"><div><span class="section-kicker">DO NOSSO ATELIÊ</span><h2>${escapeHtml(home.newsTitle || 'Novidades por aqui.')}</h2><p>${escapeHtml(home.newsDescription || 'Novas ideias e coleções para acompanhar de perto.')}</p></div><a href="/novidades" class="text-link">Ver todas as novidades ↗</a></div>${placementBanner('news')}<div class="news-grid">${activeNews.length ? activeNews.map(newsCard).join('') : '<div class="news-empty"><strong>Em breve, novidades cheias de criatividade.</strong><span>Enquanto isso, conte sua ideia para a gente.</span><a class="text-link" href="#orcamento">Pedir um orçamento →</a></div>'}</div></section>`
       : '';
-  const pagesLinks = pages
-    .map((page) => `<a href="/pagina/${encodeURIComponent(page.slug)}">${escapeHtml(page.title)}</a>`)
-    .join('');
   const reviewsSection =
     home.showReviews !== false
       ? `<section class="store-section product-carousel-section" id="product-showcase" data-product-carousel-root role="region" aria-roledescription="carrossel" aria-label="Produtos em destaque"><div class="section-head product-carousel-head"><div><span class="section-kicker">ESCOLHAS DA CRIATTIVA</span><h2>Produtos que inspiram.</h2><p>Ideias criativas e personalizadas, feitas com carinho.</p></div><div class="product-carousel-controls"><button type="button" data-product-carousel-step="-1" aria-label="Produtos anteriores" title="Produtos anteriores" hidden>‹</button><button type="button" data-product-carousel-step="1" aria-label="Próximos produtos" title="Próximos produtos" hidden>›</button><button type="button" data-product-carousel-toggle aria-label="Pausar rotação automática" title="Pausar rotação automática" hidden>Ⅱ</button></div></div>${products.length ? `<div class="product-carousel-viewport"><div class="product-carousel-track">${products.map((product, index) => `<div class="product-carousel-slide" role="group" aria-roledescription="slide" aria-label="Produto ${index + 1} de ${products.length}">${productCardMarkup(product)}</div>`).join('')}</div></div>` : '<p class="product-carousel-empty">Estamos preparando produtos especiais para você.</p>'}</section>`
       : '';
   const promoSection =
     home.showQuote !== false
-      ? `<section class="store-section" style="padding-top:0"><div class="promo-strip"><div><span class="section-kicker">UM PRESENTE COM SIGNIFICADO</span><h2>${escapeHtml(home.promoTitle || 'Tem uma ideia em mente?')}</h2><p>${escapeHtml(home.promoDescription || 'A gente ajuda a transformar em algo especial.')}</p></div><svg class="promo-mug-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 17h31v21a11 11 0 0 1-11 11h-9a11 11 0 0 1-11-11V17Z"/><path d="M43 22h5a8 8 0 0 1 0 16h-5"/><path d="M9 54h43"/><path d="M19 10v3M28 7v6M37 10v3"/></svg><a href="#orcamento" class="store-button">Pedir um orçamento <span>→</span></a></div></section>`
-      : '';
-  const aboutSection =
-    home.showAbout !== false
-      ? `<section class="about-section" id="sobre"><div class="about-inner"><div class="about-stamp"><img src="/assets/logo-criattiva-quadrado-petroleo.jpeg" alt="Logotipo Criattiva em fundo petróleo" loading="lazy"></div><div class="about-copy"><span class="section-kicker">SOBRE A NOSSA MARCA</span><h2>${escapeHtml(home.aboutTitle || 'Pequenos detalhes.\nGrandes memórias.')}</h2><p>${escapeHtml(settings.footer?.about || 'A Criattiva.sb acredita que os detalhes fazem toda a diferença. Criamos peças com cuidado e personalidade para celebrar os momentos que importam.')}</p>${pagesLinks}</div></div></section>`
+      ? `<section class="store-section promo-section"><div class="promo-strip"><span class="promo-glow" aria-hidden="true"></span><div><span class="section-kicker">UM PRESENTE COM SIGNIFICADO</span><h2>${escapeHtml(home.promoTitle || 'Tem uma ideia em mente?')}</h2><p>${escapeHtml(home.promoDescription || 'A gente ajuda a transformar em algo especial.')}</p></div><svg class="promo-mug-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 17h31v21a11 11 0 0 1-11 11h-9a11 11 0 0 1-11-11V17Z"/><path d="M43 22h5a8 8 0 0 1 0 16h-5"/><path d="M9 54h43"/><path d="M19 10v3M28 7v6M37 10v3"/></svg><a href="#orcamento" class="store-button">Pedir um orçamento <span>→</span></a></div></section>`
       : '';
   const whatsappRaw = String(company.whatsapp || '').trim(),
     whatsappDigits = whatsappRaw.replace(/\D/g, ''),
@@ -131,27 +134,66 @@ function renderHome() {
     products: productSection,
     promo: promoSection,
     news: newsSection,
-    about: aboutSection,
+    testimonials: testimonialsSectionMarkup(),
     reviews: reviewsSection,
     contact: contactSection,
     quote: quoteSection,
   };
-  const defaults = ['products', 'promo', 'news', 'about', 'reviews', 'contact', 'quote'];
+  const defaults = ['products', 'promo', 'news', 'testimonials', 'reviews', 'contact', 'quote'];
   const configured = Array.isArray(home.sectionOrder) ? home.sectionOrder : [];
-  const order = [...new Set([...configured, ...defaults])].filter(
-    (key) => Object.hasOwn(sections, key) && sections[key],
-  );
+  const order = mergeSectionOrder(configured, defaults).filter((key) => Object.hasOwn(sections, key) && sections[key]);
   const contactIndex = order.indexOf('contact');
   if (contactIndex >= 0) {
     order.splice(contactIndex, 1);
     const quoteIndex = order.indexOf('quote');
     order.splice(quoteIndex >= 0 ? quoteIndex : order.length, 0, 'contact');
   }
-  $('#store-main').innerHTML = `${hero}${order.map((key) => sections[key]).join('')}`;
+  $('#store-main').innerHTML = `<div class="home-modern">${hero}${order.map((key) => sections[key]).join('')}</div>`;
   $('#quote-form')?.addEventListener('submit', submitQuote);
+  setupReviews();
   setupHeroCarousel();
   setupProductCarousel();
+  setupHomeReveal();
   renderFooter();
+}
+// Animação suave ao rolar, como na página Sobre Nós. Só marca o que já existe na tela agora:
+// cartões criados depois (filtro de categoria, por exemplo) aparecem direto.
+let homeRevealObserver = null;
+function setupHomeReveal() {
+  homeRevealObserver?.disconnect();
+  const root = $('.home-modern');
+  if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window))
+    return;
+  const items = $$(
+    '.hero-copy, .hero-media, .section-head, .product-grid .product-card, .news-card, .news-empty, .review-card, .hr-carousel, .hr-cta, .promo-strip, .contact-heading, .contact-channel, .quote-inner > *',
+    root,
+  );
+  root.classList.add('home-motion');
+  homeRevealObserver = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        homeRevealObserver.unobserve(entry.target);
+      }),
+    { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+  );
+  items.forEach((item, index) => {
+    item.setAttribute('data-reveal', '');
+    item.style.setProperty('--reveal-delay', `${(index % 4) * 70}ms`);
+    homeRevealObserver.observe(item);
+  });
+}
+// Junta a ordem salva no painel com as seções que ainda não estão nela. Uma seção nova entra logo depois
+// da seção que vem antes dela na ordem padrão, em vez de ir para o fim da página.
+function mergeSectionOrder(saved, defaults) {
+  const order = [...new Set(saved)];
+  defaults.forEach((key, index) => {
+    if (order.includes(key)) return;
+    const previous = order.indexOf(defaults[index - 1]);
+    order.splice(previous >= 0 ? previous + 1 : order.length, 0, key);
+  });
+  return order;
 }
 function setupHeroCarousel() {
   if (heroTimer) clearInterval(heroTimer);
@@ -267,7 +309,7 @@ function renderProductCard(product) {
   const image = imageFrom(product),
     category = storeData.categories.find((item) => item.id === product.category_id);
   const unavailable = Number(product.stock) === 0 && !product.made_to_order;
-  return `<article class="product-card"><div class="product-photo">${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.title)}" loading="lazy">` : '<span class="product-placeholder">✿</span>'}${product.compare_at_price && Number(product.compare_at_price) > Number(product.price) ? '<span class="product-tag">OFERTA</span>' : ''}</div><div class="product-info"><span class="product-category">${escapeHtml(category?.name || 'Criattiva')}</span><h3 class="product-name">${escapeHtml(product.title)}</h3><div class="product-description">${escapeHtml(product.description || 'Feito com carinho, especialmente para você.')}</div><div class="product-bottom"><div class="product-price">${money(product.price)}${product.compare_at_price && Number(product.compare_at_price) > Number(product.price) ? ` <del>${money(product.compare_at_price)}</del>` : ''}</div><button class="add-cart" data-add="${escapeHtml(product.id)}" aria-label="Adicionar ${escapeHtml(product.title)} à sacola" ${unavailable ? 'disabled title="Indisponível"' : ''}>${unavailable ? '−' : '+'}</button></div></div></article>`;
+  return `<article class="product-card"><a class="product-photo" href="${escapeHtml(productHref(product))}" aria-label="Ver detalhes de ${escapeHtml(product.title)}">${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.title)}" loading="lazy">` : '<span class="product-placeholder">✿</span>'}${product.compare_at_price && Number(product.compare_at_price) > Number(product.price) ? '<span class="product-tag">OFERTA</span>' : ''}</a><div class="product-info"><span class="product-category">${escapeHtml(category?.name || 'Criattiva')}</span><h3 class="product-name"><a href="${escapeHtml(productHref(product))}">${escapeHtml(product.title)}</a></h3><div class="product-description">${escapeHtml(product.description || 'Feito com carinho, especialmente para você.')}</div><div class="product-bottom"><div class="product-price">${money(product.price)}${product.compare_at_price && Number(product.compare_at_price) > Number(product.price) ? ` <del>${money(product.compare_at_price)}</del>` : ''}</div><button class="add-cart" data-add="${escapeHtml(product.id)}" aria-label="Adicionar ${escapeHtml(product.title)} à sacola" ${unavailable ? 'disabled title="Indisponível"' : ''}>${unavailable ? '−' : '+'}</button></div></div></article>`;
 }
 function productCardMarkup(product) {
   return renderProductCard(product);
@@ -290,6 +332,20 @@ function placementBanner(placement) {
   const image = safeImage(banner.image_url);
   return `<a class="placement-banner" href="${escapeHtml(safeHref(banner.button_url || '#'))}" ${image ? `style="background-image:url('${escapeHtml(image.replaceAll("'", '%27'))}')"` : ''}><span>${escapeHtml(banner.title)}</span>${banner.description ? `<small>${escapeHtml(banner.description)}</small>` : ''}</a>`;
 }
+
+// O mapa do Google só carrega com o aceite de cookies (cookie-consent.js); sem aceite, aparece o botão "Mostrar mapa".
+function storeMapMarkup(src, title) {
+  if (typeof consentMapMarkup === 'function') return consentMapMarkup(src, title);
+  return `<iframe title="${escapeHtml(title)}" src="${escapeHtml(src)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+}
+// Mapa do Google com o endereço cadastrado no painel. Sem endereço, nada aparece.
+function footerMap(address) {
+  if (!address) return '';
+  // "N52" ou "Nº 52" confundem a busca do Google; o número sozinho e o país deixam o pin mais preciso.
+  const searchable = address.replace(/\bN[º°o.]?\s*(\d+)/gi, '$1');
+  const query = encodeURIComponent(/brasil/i.test(searchable) ? searchable : `${searchable}, Brasil`);
+  return `<div class="footer-map">${storeMapMarkup(`https://www.google.com/maps?q=${query}&output=embed`, 'Mapa com a localização da loja')}<a class="footer-link footer-map-link" href="${escapeHtml(`https://www.google.com/maps/search/?api=1&query=${query}`)}" target="_blank" rel="noopener noreferrer">Como chegar ↗</a></div>`;
+}
 async function renderFooter() {
   const company = storeData.settings.company || {},
     footer = storeData.settings.footer || {},
@@ -311,9 +367,9 @@ async function renderFooter() {
     : '';
   const currentYear = new Date().getFullYear();
   $('#store-footer').innerHTML = `<div class="footer-inner"><div class="footer-main">
-    <section class="footer-brand-block"><a href="/" class="store-brand" aria-label="${escapeHtml(company.name || 'Criattiva.sb')} — página inicial">${brandMarkup(storeData.settings, true)}</a><p class="footer-about">${escapeHtml(footer.about || 'Criatividade em cada detalhe.')}</p></section>
-    <nav class="footer-column" aria-label="Navegação no rodapé"><h2 class="footer-heading">Explore</h2><a class="footer-link" href="/">Início</a><a class="footer-link" href="/#produtos">Produtos</a><a class="footer-link" href="/novidades">Novidades</a></nav>
-    <section class="footer-column"><h2 class="footer-heading">Atendimento</h2><div class="footer-link-list">${company.email ? `<a class="footer-link" href="mailto:${escapeHtml(company.email)}"><span class="footer-link-label">E-mail</span>${escapeHtml(company.email)}</a>` : ''}${company.phone ? `<a class="footer-link" href="tel:${escapeHtml(company.phone)}"><span class="footer-link-label">Telefone</span>${escapeHtml(company.phone)}</a>` : ''}${whatsapp ? `<a class="footer-link" href="${escapeHtml(safeHref(whatsapp))}" target="_blank" rel="noreferrer"><span class="footer-link-label">WhatsApp</span>Fale com a nossa equipe ↗</a>` : ''}${instagram ? `<a class="footer-link" href="${escapeHtml(safeHref(instagram))}" target="_blank" rel="noreferrer"><span class="footer-link-label">Instagram</span>Acompanhe a Criattiva ↗</a>` : ''}</div>${company.hours ? `<p class="footer-detail"><span class="footer-link-label">Horário de atendimento</span>${escapeHtml(company.hours)}</p>` : ''}</section>
-    <section class="footer-column"><h2 class="footer-heading">Informações</h2>${paymentCopy ? `<p class="footer-detail"><span class="footer-link-label">Pagamento</span>${escapeHtml(paymentCopy)}</p>` : ''}${footer.shipping ? `<p class="footer-detail"><span class="footer-link-label">Entrega</span>${escapeHtml(footer.shipping)}</p>` : ''}${company.address ? `<p class="footer-detail"><span class="footer-link-label">Endereço</span>${escapeHtml(company.address)}</p>` : ''}<div class="policy-links">${policies.map((policy) => `<button data-policy="${escapeHtml(policy.policy_key)}">${escapeHtml(policy.title)}</button>`).join('')}</div></section>
+    <section class="footer-brand-block"><a href="/" class="store-brand" aria-label="${escapeHtml(company.name || 'Criattiva.sb')} — página inicial">${brandMarkup(storeData.settings, true)}</a><p class="footer-about">${escapeHtml(footer.about || 'Criatividade em cada detalhe.')}</p>${footerMap(company.address)}</section>
+    <nav class="footer-column" aria-label="Navegação no rodapé"><h2 class="footer-heading">Explore</h2><a class="footer-link" href="/">Início</a><a class="footer-link" href="/#produtos">Produtos</a><a class="footer-link" href="/novidades">Novidades</a><a class="footer-link" href="/sobre">Sobre Nós</a></nav>
+    <section class="footer-column"><h2 class="footer-heading">Atendimento</h2><div class="footer-link-list">${company.email ? `<a class="footer-link" href="mailto:${escapeHtml(company.email)}"><span class="footer-link-label">E-mail</span>${escapeHtml(company.email)}</a>` : ''}${company.phone ? `<a class="footer-link" href="tel:${escapeHtml(company.phone)}"><span class="footer-link-label">Telefone</span>${escapeHtml(company.phone)}</a>` : ''}${whatsapp ? `<a class="footer-link" href="${escapeHtml(safeHref(whatsapp))}" target="_blank" rel="noreferrer"><span class="footer-link-label">WhatsApp</span>Fale com a nossa equipe ↗</a>` : ''}${instagram ? `<a class="footer-link" href="${escapeHtml(safeHref(instagram))}" target="_blank" rel="noreferrer"><span class="footer-link-label">Instagram</span>Acompanhe a Criattiva ↗</a>` : ''}${company.email || company.phone || whatsapp || instagram ? '' : '<a class="footer-link" href="/#orcamento">Fale com a gente pelo formulário ↗</a>'}</div>${company.hours ? `<p class="footer-detail"><span class="footer-link-label">Horário de atendimento</span>${escapeHtml(company.hours)}</p>` : ''}</section>
+    <section class="footer-column"><h2 class="footer-heading">Informações</h2>${paymentCopy ? `<p class="footer-detail"><span class="footer-link-label">Pagamento</span>${escapeHtml(paymentCopy)}</p>` : ''}${footer.shipping ? `<p class="footer-detail"><span class="footer-link-label">Entrega</span>${escapeHtml(footer.shipping)}</p>` : ''}${company.address ? `<p class="footer-detail"><span class="footer-link-label">Endereço</span>${escapeHtml(company.address)}</p>` : ''}<div class="policy-links">${policies.map((policy) => `<button data-policy="${escapeHtml(policy.policy_key)}">${escapeHtml(policy.title)}</button>`).join('')}<button type="button" data-cookie-settings>Preferências de cookies</button></div></section>
   </div><div class="footer-bottom"><span>© ${currentYear} ${escapeHtml(company.name || 'Criattiva.sb')}. Todos os direitos reservados.</span><span>${company.cnpj ? `CNPJ ${escapeHtml(company.cnpj)} · ` : ''}Feito com carinho, pela Criattiva.sb.</span></div></div>`;
 }
