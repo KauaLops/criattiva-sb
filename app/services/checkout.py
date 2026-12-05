@@ -1,7 +1,6 @@
 """Regras do checkout: formas de pagamento e entrega, estoque, personalização, total e criação do pedido."""
 import logging
 import secrets
-import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -14,13 +13,11 @@ from ..repositories.settings import SettingsRepository
 from ..schemas.orders import CheckoutRequest, OrderLine
 from . import mercadopago
 from .card_payments import card_checkout_info, is_card_method
+from .method_names import DEFAULT_PAYMENTS, DELIVERY_PREFIXES, PAYMENT_PREFIXES, normalize_method_name
 from .pix import build_pix_payload, is_pix_method, pix_qr_data_url, pix_receiver, without_pix
 from .shipping import available_shipping_methods, calculate_shipping
 
-DEFAULT_PAYMENTS = ["Pix", "Cartão", "Dinheiro"]
 NON_PIX_FALLBACK = ["Cartão", "Dinheiro"]
-DELIVERY_PREFIXES = ("entrega", "retirada", "busca na loja")
-PAYMENT_PREFIXES = ("pix", "cartao", "dinheiro")
 MAX_CUSTOMIZATION_LENGTH = 1000
 DEFAULT_ORDER_MESSAGE = "Pedido recebido. Nossa equipe confirmará o pagamento e a entrega."
 PIX_ORDER_MESSAGE = "O pedido foi enviado à loja. A equipe confirmará o pagamento Pix manualmente."
@@ -33,7 +30,7 @@ CARD_ORDER_MESSAGE = "Pedido criado. Falta só pagar com o cartão no formulári
 
 
 def is_cash_method(name) -> bool:
-    return _normalized(name).startswith("dinheiro")
+    return normalize_method_name(name).startswith("dinheiro")
 
 
 def card_in_maintenance() -> bool:
@@ -42,10 +39,6 @@ def card_in_maintenance() -> bool:
 
 def _money_br(value) -> str:
     return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-
-def _normalized(value) -> str:
-    return unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode("ascii").strip().casefold()
 
 
 def _method_names(methods) -> list:
@@ -57,9 +50,9 @@ def _method_names(methods) -> list:
 def allowed_payment_methods(payment_config) -> list:
     """Formas de pagamento que a loja aceita agora. Mesma regra para a vitrine e para o checkout."""
     config = payment_config if isinstance(payment_config, dict) else {}
-    methods = config.get("methods", DEFAULT_PAYMENTS)
+    methods = config.get("methods")
     names = _method_names(methods) if isinstance(methods, list) else list(DEFAULT_PAYMENTS)
-    names = [name for name in names if not _normalized(name).startswith(DELIVERY_PREFIXES)]
+    names = [name for name in names if not normalize_method_name(name).startswith(DELIVERY_PREFIXES)]
     if not names or (len(names) == 1 and str(names[0] or "").strip().casefold() == "a combinar"):
         names = list(DEFAULT_PAYMENTS)
     if pix_receiver(config) is None and not mercadopago.api_enabled():
@@ -70,7 +63,7 @@ def allowed_payment_methods(payment_config) -> list:
 
 def allowed_shipping_methods(shipping_config: dict) -> list:
     names = _method_names(available_shipping_methods(shipping_config))
-    names = [name for name in names if not _normalized(name).startswith(PAYMENT_PREFIXES)]
+    names = [name for name in names if not normalize_method_name(name).startswith(PAYMENT_PREFIXES)]
     return names or ["A combinar"]
 
 

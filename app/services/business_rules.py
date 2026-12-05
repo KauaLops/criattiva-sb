@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 
 from ..core.constants import EMAIL_RE
+from .method_names import DEFAULT_PAYMENTS, DELIVERY_PREFIXES, PAYMENT_PREFIXES, normalize_method_name
 
 ORDER_STATUS_TRANSITIONS = {
     "aguardando_pagamento": {"aguardando_pagamento", "recebido", "cancelado"},
@@ -83,26 +84,20 @@ def validate_order_update(previous: dict, changes: dict) -> None:
         raise HTTPException(status_code=400, detail="Esta mudança de pagamento não é permitida.")
     if old_status == "aguardando_pagamento" and new_status not in {"aguardando_pagamento", "cancelado"} and new_payment != "pago":
         raise HTTPException(status_code=400, detail="O pedido só pode ser recebido depois que o Pix for confirmado.")
+
+
 def normalize_setting_methods(key: str, value: dict) -> dict:
     if key not in {"payments", "shipping"} or not isinstance(value.get("methods"), list):
         return value
 
-    def normalized_name(method: Any) -> str:
-        name = method if isinstance(method, str) else method.get("name", "") if isinstance(method, dict) else ""
-        return unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode("ascii").strip().casefold()
-
-    def is_delivery(method: Any) -> bool:
-        name = normalized_name(method)
-        return name.startswith(("entrega", "retirada", "busca na loja"))
-
-    def is_payment(method: Any) -> bool:
-        name = normalized_name(method)
-        return name.startswith(("pix", "cartao", "dinheiro"))
-
-    methods = value["methods"]
-    filtered = [method for method in methods if not (is_delivery(method) if key == "payments" else is_payment(method))]
+    excluded_prefixes = DELIVERY_PREFIXES if key == "payments" else PAYMENT_PREFIXES
+    filtered = []
+    for method in value["methods"]:
+        name = method.get("name") if isinstance(method, dict) else method
+        if not normalize_method_name(name).startswith(excluded_prefixes):
+            filtered.append(method)
     if not filtered:
-        filtered = ["Pix", "Cartão", "Dinheiro"] if key == "payments" else ["A combinar"]
+        filtered = list(DEFAULT_PAYMENTS) if key == "payments" else ["A combinar"]
     return {**value, "methods": filtered}
 
 

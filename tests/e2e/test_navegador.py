@@ -18,16 +18,19 @@ def test_vitrine_mostra_produto_e_adiciona_na_sacola(page, seed_product):
     assert page.locator(".cart-drawer").get_by_text("Caneca Criativa").count() >= 1
 
 
-def test_compra_completa_com_login(page, seed_product, seed_customer, e2e_db):
-    seed_product("Caneca Criativa", stock=3)
-    email, password = seed_customer()
-    page.goto("/")
-    page.locator("[data-add]").first.click()
-    page.locator("[data-checkout]").first.click()
+def _login_customer(page, email, password):
     page.wait_for_selector("#customer-auth-form")
     page.fill("#customer-auth-form [name=email]", email)
     page.fill("#customer-auth-form [name=password]", password)
     page.click("#customer-auth-form button[type=submit]")
+
+
+def _start_pickup_order(page, email, password):
+    page.goto("/")
+    page.locator("[data-cookie-essential]").click()
+    page.locator("[data-add]").first.click()
+    page.locator("[data-checkout]").first.click()
+    _login_customer(page, email, password)
     page.wait_for_selector("#checkout-form")
     form = page.locator("#checkout-form")
     form.locator("[name=name]").fill("Ana Cliente")
@@ -37,6 +40,13 @@ def test_compra_completa_com_login(page, seed_product, seed_customer, e2e_db):
     form.locator("[name=zip]").fill("58580111")
     form.locator("[name=city]").fill("Serra Branca")
     form.locator("[name=shippingMethod]").select_option("Busca na Loja")
+    return form
+
+
+def test_compra_completa_com_login(page, seed_product, seed_customer, e2e_db):
+    seed_product("Caneca Criativa", stock=3)
+    email, password = seed_customer()
+    form = _start_pickup_order(page, email, password)
     form.locator("[name=paymentMethod]").select_option("Dinheiro")
     form.locator("button[type=submit]").click()
     page.wait_for_selector(".checkout-success")
@@ -49,13 +59,12 @@ def test_compra_completa_com_login(page, seed_product, seed_customer, e2e_db):
 def test_cliente_avalia_a_loja_e_a_avaliacao_aparece_depois_de_aprovada(page, seed_customer, e2e_db):
     email, password = seed_customer(name="Ana Cliente Souza")
     page.goto("/")
+    page.locator("[data-cookie-essential]").click()
     section = page.locator("#avaliacoes")
     section.get_by_text("Ainda não há avaliações publicadas.").wait_for()
     section.locator("[data-review-open]").click()
-    page.wait_for_selector("#customer-auth-form")
-    page.fill("#customer-auth-form [name=email]", email)
-    page.fill("#customer-auth-form [name=password]", password)
-    page.click("#customer-auth-form button[type=submit]")
+    page.locator("[data-review-login]").click()
+    _login_customer(page, email, password)
     page.wait_for_selector("#review-form")
     assert "Ana S." in page.text_content(".review-note")
     page.click("label[for=nota-4]")
@@ -67,11 +76,11 @@ def test_cliente_avalia_a_loja_e_a_avaliacao_aparece_depois_de_aprovada(page, se
 
     e2e_db.execute("UPDATE reviews SET approved=true")
     page.reload()
-    card = page.locator("#avaliacoes .review-card")
+    card = page.locator("#avaliacoes .hr-card")
     card.wait_for()
     assert "Atendimento muito carinhoso" in card.text_content()
     assert "Ana S." in card.text_content()
-    assert page.locator("#avaliacoes .review-summary").text_content().startswith("4")
+    assert page.locator("#avaliacoes .hr-badge strong").text_content().startswith("4")
 
 
 # SDK falso do Mercado Pago: desenha um botão no lugar do formulário e entrega um token de teste ao onSubmit,
@@ -108,18 +117,7 @@ def test_compra_com_cartao_pelo_mercado_pago(page, seed_product, seed_customer, 
 
     seed_product("Caneca Criativa", stock=3)
     email, password = seed_customer()
-    page.goto("/")
-    page.locator("[data-add]").first.click()
-    page.locator("[data-checkout]").first.click()
-    page.wait_for_selector("#customer-auth-form")
-    page.fill("#customer-auth-form [name=email]", email)
-    page.fill("#customer-auth-form [name=password]", password)
-    page.click("#customer-auth-form button[type=submit]")
-    page.wait_for_selector("#checkout-form")
-    form = page.locator("#checkout-form")
-    for field, value in {"name": "Ana Cliente", "phone": "83999990000", "street": "Rua das Flores", "number": "10", "zip": "58580111", "city": "Serra Branca"}.items():
-        form.locator(f"[name={field}]").fill(value)
-    form.locator("[name=shippingMethod]").select_option("Busca na Loja")
+    form = _start_pickup_order(page, email, password)
     form.locator("[name=paymentMethod]").select_option("Cartão")
     assert "Mercado Pago" in page.text_content("#payment-note")
     form.locator("button[type=submit]").click()

@@ -4,6 +4,9 @@ import unicodedata
 from decimal import Decimal
 from io import BytesIO
 
+from .method_names import normalize_method_name
+
+
 class PixConfigurationError(ValueError):
     pass
 
@@ -77,8 +80,7 @@ def pix_qr_data_url(payload: str) -> str:
 
 def is_pix_method(method: object) -> bool:
     name = method.get("name", "") if isinstance(method, dict) else method
-    normalized = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode("ascii")
-    return normalized.strip().casefold().startswith("pix")
+    return normalize_method_name(name).startswith("pix")
 
 
 def pix_receiver(payment_config: object) -> dict | None:

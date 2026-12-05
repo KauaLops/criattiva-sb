@@ -94,7 +94,7 @@ def test_home_mostra_so_as_melhores_avaliacoes(client, make_customer, db):
 
 
 def test_home_mostra_o_produto_da_avaliacao(client, make_customer, db):
-    csrf = make_customer(email="produto@exemplo.com", name="Clara Produto")
+    make_customer(email="produto@exemplo.com", name="Clara Produto")
     product = db.execute(
         "INSERT INTO products(title,slug,price,active) VALUES('Caneca Teste','caneca-teste',30,true) RETURNING id"
     ).fetchone()

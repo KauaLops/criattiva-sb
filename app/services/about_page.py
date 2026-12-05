@@ -366,7 +366,7 @@ def automatic_metrics(connection) -> dict:
         f"SELECT count(DISTINCT COALESCE(o.customer_id::text, lower(o.customer_email))) AS total {valid_orders}"
     ).fetchone()["total"]
     products = connection.execute(
-        f"""SELECT COALESCE(sum(CASE WHEN (item->>'quantity') ~ '^[0-9]+$' THEN (item->>'quantity')::int ELSE 0 END),0) AS total
+        """SELECT COALESCE(sum(CASE WHEN (item->>'quantity') ~ '^[0-9]+$' THEN (item->>'quantity')::int ELSE 0 END),0) AS total
             FROM orders o CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(o.items)='array' THEN o.items ELSE '[]'::jsonb END) item
             WHERE o.deleted_at IS NULL AND o.status <> 'cancelado' AND o.payment_status <> 'reembolsado'
               AND (o.payment_status='pago' OR o.status IN ('enviado','concluido'))"""

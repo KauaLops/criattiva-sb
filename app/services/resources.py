@@ -4,19 +4,10 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from fastapi import HTTPException
-from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 
 from ..core.constants import RESOURCES
 
-def safe_error(error: Exception) -> str:
-    if isinstance(error, UniqueViolation):
-        return "Já existe um registro com este identificador."
-    if isinstance(error, ForeignKeyViolation):
-        return "O registro vinculado não existe."
-    if getattr(error, "sqlstate", None) in {"23514", "22P02"}:
-        return "Confira os campos e valores informados."
-    return str(error) or "Não foi possível concluir a operação."
 
 def resource_or_404(resource: str) -> dict:
     config = RESOURCES.get(resource)
@@ -24,30 +15,34 @@ def resource_or_404(resource: str) -> dict:
         raise HTTPException(status_code=404, detail="Seção não encontrada.")
     return config
 
+
 def as_uuid(value: str) -> uuid.UUID:
     try:
         return uuid.UUID(str(value))
     except (ValueError, TypeError, AttributeError) as error:
         raise HTTPException(status_code=400, detail="Identificador inválido.") from error
 
+
 def clean_payload(body: dict, config: dict, creating: bool = False) -> dict:
     if creating and config.get("noCreate"):
         raise HTTPException(status_code=405, detail="Este registro não pode ser criado por aqui.")
     data = {field: body[field] for field in config["fields"] if field in body}
+    defaults = config.get("defaults", {})
+    integer_fields = config.get("integer", [])
     for field in config.get("numeric", []):
         if field not in data:
             continue
         value = data[field]
         if value in ("", None):
-            data[field] = config.get("defaults", {}).get(field) if field in config.get("defaults", {}) else None
+            data[field] = defaults.get(field)
             continue
         try:
             number = Decimal(str(value))
             if not number.is_finite():
                 raise InvalidOperation
-            if field in config.get("integer", []) and number != number.to_integral_value():
+            if field in integer_fields and number != number.to_integral_value():
                 raise InvalidOperation
-            data[field] = int(number) if field in config.get("integer", []) else number
+            data[field] = int(number) if field in integer_fields else number
         except (InvalidOperation, ValueError, TypeError):
             raise HTTPException(status_code=400, detail=f"Valor inválido no campo {field}.")
     for field in config.get("nullable", []):

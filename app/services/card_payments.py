@@ -5,7 +5,6 @@ durante a cobrança, para que dois cliques não gerem duas cobranças.
 """
 import hashlib
 import logging
-import unicodedata
 from decimal import Decimal
 
 from ..core import config
@@ -14,6 +13,7 @@ from ..repositories.card_payments import CardPaymentRepository
 from ..repositories.orders import OrderRepository
 from ..schemas.card_payments import CardPaymentRequest
 from . import mercadopago
+from .method_names import normalize_method_name
 
 LOG = logging.getLogger("criattiva.card_payments")
 AWAITING = "aguardando_pagamento"
@@ -34,8 +34,7 @@ DEFAULT_REJECTION = "O pagamento foi recusado. Tente outro cartão ou outra form
 
 
 def is_card_method(name) -> bool:
-    plain = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode("ascii").strip().casefold()
-    return plain.startswith("cartao")
+    return normalize_method_name(name).startswith("cartao")
 
 
 def card_checkout_info(order: dict) -> dict:

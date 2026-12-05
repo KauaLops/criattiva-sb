@@ -27,9 +27,13 @@ MERCADOPAGO_PUBLIC_KEY = os.getenv("MERCADOPAGO_PUBLIC_KEY", "").strip()
 MERCADOPAGO_ACCESS_TOKEN = os.getenv("MERCADOPAGO_ACCESS_TOKEN", "").strip()
 # Chave secreta das notificações (webhooks), em Suas integrações → Webhooks no painel do Mercado Pago.
 MERCADOPAGO_WEBHOOK_SECRET = os.getenv("MERCADOPAGO_WEBHOOK_SECRET", "").strip()
-# Avaliação de produto só para quem já comprou e pagou. Fica desligado enquanto a loja não está no ar,
-# para qualquer cliente com conta poder testar. Quando a loja for ao ar, use REVIEWS_REQUIRE_PURCHASE=true.
-# Enquanto o cartão não está pronto, a loja mostra a opção como "em manutenção" e não aceita pedidos com ele.
-# Para liberar o cartão de novo, use CARD_PAYMENTS_MAINTENANCE=false.
-CARD_PAYMENTS_MAINTENANCE = os.getenv("CARD_PAYMENTS_MAINTENANCE", "true").strip().lower() in {"1", "true", "sim", "yes", "on"}
-REVIEWS_REQUIRE_PURCHASE = os.getenv("REVIEWS_REQUIRE_PURCHASE", "false").strip().lower() in {"1", "true", "sim", "yes", "on"}
+
+
+def _env_flag(name: str, default: str) -> bool:
+    return os.getenv(name, default).strip().lower() in {"1", "true", "sim", "yes", "on"}
+
+
+# Em manutenção, a loja exibe a opção de cartão, mas bloqueia a compra com ela.
+CARD_PAYMENTS_MAINTENANCE = _env_flag("CARD_PAYMENTS_MAINTENANCE", "true")
+# Quando ativado, só quem comprou e pagou pode avaliar o produto.
+REVIEWS_REQUIRE_PURCHASE = _env_flag("REVIEWS_REQUIRE_PURCHASE", "false")
