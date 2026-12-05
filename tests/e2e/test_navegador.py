@@ -212,6 +212,8 @@ def _axe_violations(page) -> list[str]:
 @pytest.mark.parametrize("path", ["/", "/novidades", "/pagina/sobre", "/admin"])
 def test_paginas_sem_problemas_de_acessibilidade(page, seed_product, path):
     seed_product("Caneca Criativa")
+    # Sem animação de entrada: o axe mede as cores no estado final, não no meio do fade.
+    page.emulate_media(reduced_motion="reduce")
     page.goto(path)
     page.wait_for_load_state("networkidle")
     assert _axe_violations(page) == []
